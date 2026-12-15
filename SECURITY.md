@@ -1,14 +1,14 @@
 # Security
 
-Scanned on 2026-12-15 against commit `47d7652` plus this file. All learner data in the app is synthetic.
+Scanned on 2026-12-15 against commit `42f9b5f` plus the hardening in this commit. All learner data in the app is synthetic.
 
 ## What was scanned
 
 | Scan | Tool | Scope | Result |
 | --- | --- | --- | --- |
 | Dependencies (SCA) | Snyk CLI 1.1309.1, `snyk test --file=requirements.txt --package-manager=pip` | 168 resolved Python packages from `requirements.txt` | 17 known issues, all in third-party packages; 1 has an upstream fix |
-| Code (SAST) | Snyk Code, `snyk code test` | Repository | **Not run**: Snyk Code is not enabled for the Snyk organization used. Enabling it in the Snyk web settings and re-running is the open action. |
-| Code (SAST, substitute) | Bandit, `bandit -r` on all 8 backend modules | `main.py agent.py assessment.py library.py memory.py worker.py config.py pdf_study.py` | 2 low-severity findings, reviewed below |
+| Code (SAST) | Snyk Code, `snyk code test` | Repository (respects `.gitignore`, so no `.env` or data) | 28 findings: 25 DOM-XSS, 3 "hardcoded password", 1 path traversal. Each reviewed below; 2 hardened, none exploitable |
+| Code (SAST, Python) | Bandit, `bandit -r` on all 8 backend modules | `main.py agent.py assessment.py library.py memory.py worker.py config.py pdf_study.py` | 2 low-severity findings, reviewed below |
 
 The Cognee development venv ships without `pip`, which Snyk's pip resolver needs, so SCA ran against a throwaway environment built from the same pinned `requirements.txt`.
 
@@ -29,6 +29,17 @@ Action: re-run `snyk test` when Cognee releases a version that lifts the gunicor
 
 ## Code findings
 
+**Snyk Code** reports the same 28 findings before and after our hardening, because its taint analysis does not model our escaping helper or the path check. Triage:
+
+| Finding | Where | Verdict | What we did |
+| --- | --- | --- | --- |
+| Path traversal (error) into `FileResponse` | `main.py`, PDF download | Not exploitable: the file name is the SHA-256 digest stored by the server, never the request path. | Hardened: the digest must be 64 lowercase hex characters and must resolve inside the uploads folder, otherwise 404. |
+| DOM XSS from `location` (2 errors) | `static/app.js` (legacy `/classic` view) | Not exploitable: the hash only selects which lesson to fetch; the rendered fields come from the server's authored lesson bank. | Hardened: lesson fields and document state are now escaped as well. |
+| DOM XSS from fetch data or exceptions (22 warnings) | `static/app.js`, `static/design/js/pages/learn.js`, `library.js` | Not exploitable: every server or model string is passed through the HTML-escaping helper (`esc` / `ST.esc`) before it reaches `innerHTML`; Snyk cannot see through the helper. The CSP (`default-src 'self'`) also blocks inline script. | Reviewed each line; no change. |
+| Hardcoded password (3 warnings) | `static/app.js`, `static/design/js/api.js` | False positive: an empty variable (`password = ""`) that holds what the user types at sign-in. No secret is in the code. | None. |
+
+**Bandit:**
+
 - **B404 / B603, `pdf_study.py`: `subprocess` use.** This is intentional. PDFs are parsed in a separate process so a malformed file can't take down or exhaust the server. The argv is fixed (this interpreter in isolated mode `-I`, running this file), there is no shell, the environment is empty, CPU and (on Linux) memory are limited with `rlimit`, there is a 12-second timeout, and the PDF bytes go in on stdin. Marked `# nosec` with this justification. No code change needed.
 
 ## Controls in the app
@@ -41,6 +52,6 @@ Action: re-run `snyk test` when Cognee releases a version that lifts the gunicor
 
 ## Known open items
 
-- Enable Snyk Code for the organization and run `snyk code test`.
+- Replace `innerHTML` templates with DOM construction or a sanitizer so the scanner can verify the escaping, instead of relying on review.
 - The demo is served over plain HTTP on a public port with a shared password. Production use needs HTTPS and real accounts.
 - Upgrade the transitive packages above when Cognee allows it.

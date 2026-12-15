@@ -371,8 +371,17 @@ async def upload_pdf(
 @api.get("/subjects/{subject}/pdf/{key}")
 def original(subject: str, key: str):
     row = pdf_row(subject, key)
+    # The stored name is a SHA-256 digest; never let it leave the uploads folder.
+    digest = row["digest"]
+    path = (db.FILES / digest).resolve()
+    if (
+        len(digest) != 64
+        or any(c not in "0123456789abcdef" for c in digest)
+        or path.parent != db.FILES.resolve()
+    ):
+        raise HTTPException(404, "PDF unavailable")
     return FileResponse(
-        db.FILES / row["digest"],
+        path,
         media_type="application/pdf",
         filename=row["title"],
         headers={"X-Content-Type-Options": "nosniff"},

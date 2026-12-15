@@ -258,7 +258,7 @@ async function refreshDocs(v) {
   $("#docs").innerHTML = docs
     .map(
       (d, i) =>
-        `<div class="line"><button data-doc="${i}">${esc(d.title)}</button><small>${d.state}</small>${d.state === "failed" ? `<button data-again="${i}">Retry</button>` : ""}</div>`,
+        `<div class="line"><button data-doc="${i}">${esc(d.title)}</button><small>${esc(d.state)}</small>${d.state === "failed" ? `<button data-again="${i}">Retry</button>` : ""}</div>`,
     )
     .join("");
   if (docs.some((d) => d.state === "pending"))
@@ -291,7 +291,7 @@ async function save(title, text) {
   }
 }
 function lesson(l, key) {
-  app.innerHTML = `<a href="#library/cloud">← Cloud Computing</a><div class="reader"><section><h2>Lessons</h2>${links(l.outline)}</section><section><p class="tag">Docker essentials</p><h1>${l.name}</h1><p>${l.body}</p><div class="example"><b>In practice</b><p>${l.example}</p></div><button data-action="source">Source · ${l.section}</button></section><section class="focus"><span class="tag">✦ Shadow Tutor</span><details><summary>Hint</summary><p>${l.hint}</p></details><a class="cta space" href="#practice/${key}">Quiz me →</a></section></div>`;
+  app.innerHTML = `<a href="#library/cloud">← Cloud Computing</a><div class="reader"><section><h2>Lessons</h2>${links(l.outline)}</section><section><p class="tag">Docker essentials</p><h1>${esc(l.name)}</h1><p>${esc(l.body)}</p><div class="example"><b>In practice</b><p>${esc(l.example)}</p></div><button data-action="source">Source · ${esc(l.section)}</button></section><section class="focus"><span class="tag">✦ Shadow Tutor</span><details><summary>Hint</summary><p>${esc(l.hint)}</p></details><a class="cta space" href="#practice/${key}">Quiz me →</a></section></div>`;
 }
 async function render() {
   if (!password) return login();
