@@ -1,0 +1,13 @@
+have you deployed to server?
+
+---
+
+deploy
+
+---
+
+looks good, one more change, side panel can be closed and expanded. So when learning some lesson, user could close it to have more space
+
+---
+
+once you finish pls deploy
