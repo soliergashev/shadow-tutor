@@ -5,6 +5,10 @@
 
 Alex can finish a lesson feeling certain and still confuse a Docker image with a running container. Shadow Tutor remembers the answer and confidence, picks a different exercise after a restart, and shows which attempt and note informed that decision.
 
+## Live demo
+
+**[http://178.105.45.158:8090](http://178.105.45.158:8090)** · sign in with the demo password, which is shared with judges privately (it is not in this repository). The learner "Alex" and all study data are synthetic. Plain HTTP, for hackathon judging only.
+
 ## Run locally
 
 Use Python 3.12 on macOS or Linux. The first seed needs internet access for the local embedding model and an Anthropic account with credit for Claude. Use synthetic data only. Cognee sends study content to Claude during graph extraction. Set a long random ASCII demo password and the API key in a private environment file.
