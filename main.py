@@ -646,4 +646,45 @@ def pdf_answer(
     )
 
 
+def impact_metrics(events):
+    """What a plain quiz score hides: confident errors and how fast they get fixed.
+
+    A confident error is a wrong answer given with at least 80% confidence.
+    It counts as fixed once a later attempt on the same concept is correct.
+    """
+    events = sorted(events, key=lambda e: e.get("date", ""))
+    n = len(events)
+    if not n:
+        return dict(attempts=0)
+    right = sum(bool(e["correct"]) for e in events)
+    wrong = n - right
+    confident = [i for i, e in enumerate(events) if not e["correct"] and e["confidence"] >= 80]
+    fixes = []
+    for i in confident:
+        later = [e for e in events[i + 1 :] if e["concept"] == events[i]["concept"]]
+        step = next((k + 1 for k, e in enumerate(later) if e["correct"]), None)
+        if step:
+            fixes.append(step)
+    return dict(
+        attempts=n,
+        score=round(100 * right / n),
+        wrong=wrong,
+        confident_errors=len(confident),
+        confident_share=round(100 * len(confident) / wrong) if wrong else 0,
+        fixed=len(fixes),
+        attempts_to_fix=round(sum(fixes) / len(fixes), 1) if fixes else None,
+        gap=round(sum(e["confidence"] for e in events) / n - 100 * right / n),
+        examples=[
+            dict(id=events[i]["id"], question=events[i]["question"], confidence=events[i]["confidence"])
+            for i in confident[-3:]
+        ],
+    )
+
+
+@api.get("/impact")
+def impact():
+    rows = db.sql("SELECT payload FROM entries WHERE kind='event'")
+    return impact_metrics([json.loads(r["payload"]) for r in rows])
+
+
 app.include_router(api)

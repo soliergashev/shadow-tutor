@@ -262,6 +262,30 @@ ST.pages = ST.pages || {};
       });
   }
 
+  /* Impact: confident errors a plain quiz score would hide, from stored attempts. */
+  async function paintImpact() {
+    const box = $("#impact");
+    if (!box) return;
+    let m;
+    try {
+      m = await ST.api.impact();
+    } catch {
+      box.querySelector("p").textContent = "Impact numbers unavailable right now.";
+      return;
+    }
+    if (!$("#impact")) return;
+    const head = '<div class="panel-head"><h2 class="card-title">What a plain score hides</h2></div>';
+    if (!m.attempts) {
+      box.innerHTML = head + '<p class="muted small">Answer a question to see what a plain score would miss.</p>';
+      return;
+    }
+    box.innerHTML = `${head}
+      <dl class="impact-grid"><div><dt>Plain quiz score</dt><dd>${m.score}%</dd></div><div class="hl"><dt>Confident errors it hides</dt><dd>${m.confident_errors}</dd></div>
+      <div><dt>Fixed after review</dt><dd>${m.fixed} of ${m.confident_errors}</dd></div><div><dt>Attempts to fix</dt><dd>${m.attempts_to_fix ?? "–"}</dd></div></dl>
+      <p class="small">${m.confident_errors ? `${m.confident_share}% of your wrong answers were given at 80% confidence or more. A score alone treats them like guesses; Shadow Tutor remembers them and comes back to them.` : "No confident errors so far."} Confidence runs ${Math.abs(m.gap)} points ${m.gap >= 0 ? "above" : "below"} accuracy.</p>
+      <p class="muted small">From ${m.attempts} graded ${m.attempts === 1 ? "attempt" : "attempts"} stored for Alex.</p>`;
+  }
+
   ST.pages.dashboard = {
     title: "Dashboard",
     crumbs: () => [["Dashboard"]],
@@ -275,6 +299,7 @@ ST.pages = ST.pages || {};
           <section class="challenge" id="challenge" aria-label="Today's personalized challenge">${challengeCard()}</section>
           <div class="dash-side">
             <section class="card mini-brain"><div class="panel-head"><h2 class="card-title">My Brain</h2><button type="button" class="link" data-act="see-brain">Open full map</button></div><div class="mini-host" id="mini-graph"></div></section>
+            <section class="card impact" id="impact" aria-live="polite"><div class="panel-head"><h2 class="card-title">What a plain score hides</h2></div><p class="muted small">Counting your stored attempts…</p></section>
             <section class="card" id="agent">${agentPanel()}</section>
           </div>
         </div>
@@ -286,6 +311,7 @@ ST.pages = ST.pages || {};
     },
     mount() {
       const s = S();
+      paintImpact();
       ST.graph = new ST.Graph($("#mini-graph"), {
         concepts: s.boot.concepts,
         links: s.boot.links,

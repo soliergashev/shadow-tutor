@@ -98,6 +98,26 @@ class Tests(unittest.TestCase):
             )
             model.assert_not_called()
 
+    def test_impact_metrics(self):
+        def e(day, concept, correct, conf):
+            return dict(id=f"att-{day}", date=f"2026-12-{day:02}", concept=concept,
+                        correct=correct, confidence=conf, question="q")
+
+        self.assertEqual(main.impact_metrics([]), dict(attempts=0))
+        m = main.impact_metrics([
+            e(1, "images", False, 95),   # confident error, fixed two attempts later
+            e(2, "images", False, 40),
+            e(3, "images", True, 70),
+            e(4, "volumes", False, 85),  # confident error, not fixed yet
+            e(5, "volumes", True, 90),   # different order check: this one fixes it
+            e(6, "containers", True, 60),
+        ])
+        self.assertEqual((m["attempts"], m["score"], m["wrong"]), (6, 50, 3))
+        self.assertEqual((m["confident_errors"], m["confident_share"]), (2, 67))
+        self.assertEqual((m["fixed"], m["attempts_to_fix"]), (2, 1.5))
+        self.assertEqual(m["gap"], 23)
+        self.assertEqual(self.client.get("/api/impact").status_code, 200)
+
     def test_prerequisite(self):
         miss = dict(concept="volumes", question_id="volumes1", correct=False)
         action, options, _ = agent.candidates([miss, miss], None)
