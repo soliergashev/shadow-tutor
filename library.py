@@ -1,0 +1,56 @@
+import hashlib, sqlite3
+from contextlib import closing
+from config import ROOT
+
+FILES = ROOT / "uploads"
+FILES.mkdir(exist_ok=True)
+
+
+def sql(query, *params):
+    with closing(sqlite3.connect(ROOT / "library.db")) as db, db:
+        db.row_factory = sqlite3.Row
+        return [dict(r) for r in db.execute(query, params)]
+
+
+sql("""CREATE TABLE IF NOT EXISTS entries(
+ id TEXT PRIMARY KEY, subject TEXT, kind TEXT, title TEXT,
+ digest TEXT, state TEXT, payload TEXT, UNIQUE(subject,kind,digest))""")
+
+
+def get(key):
+    rows = sql("SELECT * FROM entries WHERE id=?", key)
+    return rows[0] if rows else None
+
+
+def save(key, subject, kind, title, body):
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    if kind != "event":
+        path = FILES / digest
+        if not path.exists():
+            path.write_text(body)
+    sql(
+        "INSERT OR IGNORE INTO entries VALUES(?,?,?,?,?,'pending',?)",
+        key,
+        subject,
+        kind,
+        title,
+        digest,
+        body if kind == "event" else None,
+    )
+    return (
+        get(key)
+        or sql(
+            "SELECT * FROM entries WHERE subject=? AND kind=? AND digest=?",
+            subject,
+            kind,
+            digest,
+        )[0]
+    )
+
+
+def read(row):
+    return row["payload"] or (FILES / row["digest"]).read_text()
+
+
+def state(key, value):
+    sql("UPDATE entries SET state=? WHERE id=?", value, key)

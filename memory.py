@@ -1,0 +1,107 @@
+import asyncio, json, os, sys
+from pathlib import Path
+from config import claim_store
+import library as db
+import cognee
+from cognee import SearchType
+
+
+def records(row):
+    body = db.read(row)
+    if row["kind"] == "event":
+        return [json.loads(body)]
+    if row["kind"] == "warmup":
+        return list(map(json.loads, body.splitlines()))
+    if row["id"] == "notes":
+        return [dict(id=s[:6], text=s) for s in body.split("## ")[1:]]
+    return [dict(id=row["id"], text=body)]
+
+
+def dataset(subject, kind):
+    return f"alex_{subject}_{kind}"
+
+
+async def recall(subject, kind, query):
+    if os.getenv("DISABLE_RECALL") == "1":
+        raise RuntimeError("Recall disabled")
+    name = dataset(subject, kind)
+    hits = await cognee.recall(
+        query,
+        datasets=[name],
+        query_type=SearchType.CHUNKS,
+        auto_route=False,
+        top_k=100,
+    )
+    result = {}
+    for hit in hits:
+        if hit.dataset_name != name or not hit.text.startswith("Study record "):
+            continue
+        try:
+            obj = json.loads(hit.text.removeprefix("Study record "))
+        except ValueError:
+            continue
+        result[obj["id"]] = obj
+    return result
+
+
+async def index(key):
+    row = db.get(key)
+    if row["state"] == "ready":
+        return
+    db.state(key, "pending")
+    try:
+        async with asyncio.timeout(100):
+            items = records(row)
+            kind = "attempts" if row["kind"] in ("event", "warmup") else "materials"
+            subject = row["subject"]
+            await cognee.remember(
+                [
+                    "Study record " + json.dumps(item, ensure_ascii=False)
+                    for item in items
+                ],
+                dataset_name=dataset(subject, kind),
+                self_improvement=False,
+                summary_method="from_extraction",
+            )
+            for delay in (0, 1, 2, 4):
+                await asyncio.sleep(delay)
+                found = await recall(subject, kind, " ".join(x["id"] for x in items))
+                if all(found.get(x["id"]) == x for x in items):
+                    db.state(key, "ready")
+                    return
+            raise RuntimeError("Missing exact records")
+    except BaseException:
+        db.state(key, "failed")
+        raise
+
+
+async def cli(command):
+    if command == "seed":
+        for key, kind, title in [
+            ("notes", "material", "notes.md"),
+            ("warmup", "warmup", "attempts.jsonl"),
+        ]:
+            db.save(key, "cloud", kind, title, Path("samples/cloud", title).read_text())
+            await index(key)
+            print("READY", key)
+    elif command == "verify":
+        notes = await recall(
+            "cloud", "materials", "Which section explains image reuse?"
+        )
+        attempts = await recall(
+            "cloud", "attempts", "What did Alex answer correctly on Linux?"
+        )
+        assert (
+            "image" in notes["IMG-01"]["text"]
+            and attempts["att-2026-12-10-001"]["correct"]
+        )
+        if len(sys.argv) > 2:
+            assert sys.argv[2] in attempts
+        print("VERIFIED", list(notes), list(attempts))
+    else:
+        raise ValueError(command)
+
+
+if __name__ == "__main__":
+    owner = claim_store()
+    asyncio.run(cli(sys.argv[1]))
