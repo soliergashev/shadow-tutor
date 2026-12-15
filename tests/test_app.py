@@ -196,42 +196,72 @@ class Tests(unittest.TestCase):
             main.db.state(doc["id"], "ready")
             with patch.object(worker, "execute", AsyncMock(return_value={})):
                 self.assertEqual(self.client.post(base + "/lesson").status_code, 503)
-            lesson = pdf_study.Lesson(
+            P = pdf_study
+            text = P.Block(type="text", text="Water moves in a loop.")
+            lesson = P.RichLesson(
                 title="Water",
-                explanation="Test",
-                example="Cloud",
-                quote="Water cycle notes",
-                question="What forms clouds?",
-                choices=["Condensation", "Wind", "Foam", "Rocks"],
-                correct=0,
-                feedback="Droplets form clouds.",
+                summary="The loop.",
+                objectives=["Describe the loop"],
+                sections=[
+                    P.Section(title="Loop", quote="Water cycle notes", blocks=[text]),
+                    P.Section(
+                        title="Steps",
+                        quote="Water cycle notes",
+                        blocks=[
+                            P.Block(
+                                type="cycle",
+                                items=[["Evaporate", "Up"], ["Condense", "Cloud"], ["Rain", "Down"]],
+                            )
+                        ],
+                    ),
+                ],
+                terms=[["Vapor", "Water as gas"]],
+                recap=["The Sun drives it."],
+                quiz=[
+                    P.Question(
+                        question="What forms clouds?",
+                        options=[P.Option(text=t, slip="No") for t in ("Condensation", "Wind", "Foam", "Rocks")],
+                        correct=0,
+                        explain="Droplets form clouds.",
+                    ),
+                    P.Question(
+                        question="What drives evaporation?",
+                        options=[P.Option(text=t) for t in ("Moon", "Sun", "Wind", "Soil")],
+                        correct=1,
+                        explain="Sunlight.",
+                        section=1,
+                    ),
+                ],
             )
-            with patch.object(pdf_study, "generate", AsyncMock(return_value=lesson)):
+            with self.assertRaises(ValueError):
+                P.Block(type="check", question="x", options=[P.CheckOption(text="a")])
+            with patch.object(P, "generate_rich", AsyncMock(return_value=lesson)):
                 quiz = self.client.post(base + "/lesson").json()
-            self.assertNotIn("correct", quiz)
-            self.assertNotIn("feedback", quiz)
+            self.assertEqual(quiz["status"], "new")
+            self.assertEqual(quiz["sections"][1]["blocks"][0]["type"], "cycle")
+            self.assertEqual(quiz["sections"][0]["source"]["label"], "Water cycle notes")
+            for q in quiz["quiz"]:
+                self.assertNotIn("correct", q)
+                self.assertEqual([o.keys() for o in q["options"]], [{"id", "text"}] * 4)
             listed = self.client.get("/api/subjects/python/lessons").json()
             self.assertEqual([x["id"] for x in listed], [quiz["id"]])
-            self.assertEqual(listed[0]["source"], "water.pdf")
-            for hidden in ("correct", "feedback", "solution", "answer"):
-                self.assertNotIn(hidden, listed[0])
+            self.assertEqual(listed[0]["sourceName"], "water.pdf")
             self.assertEqual(self.client.get("/api/subjects/cloud/lessons").json(), [])
             everywhere = self.client.get("/api/lessons").json()
-            self.assertEqual([x["id"] for x in everywhere], [quiz["id"]])
             self.assertEqual(everywhere[0]["subject"], "python")
-            self.assertNotIn("solution", everywhere[0])
-            endpoint = base + "/lesson/" + quiz["id"] + "/answer"
-            body = dict(option=0, confidence=90)
-            a = self.client.post(endpoint, json=body).json()
-            self.assertTrue(a["correct"])
-            done = self.client.get("/api/subjects/python/lessons").json()[0]
-            self.assertEqual(done["answer"], body)
-            self.assertTrue(done["correct"])
-            self.assertEqual(done["solution"], "Condensation")
-            self.assertEqual(done["attempt"], "att-" + quiz["id"])
-            self.assertEqual(
-                a["id"], self.client.post(endpoint, json=body).json()["id"]
-            )
-            self.assertEqual(
-                self.client.post(endpoint, json=dict(body, option=1)).status_code, 409
-            )
+            lid = "/api/lessons/" + quiz["id"]
+            self.assertEqual(self.client.post(lid + "/progress", json=dict(section="s9")).status_code, 404)
+            self.client.post(lid + "/progress", json=dict(section="s1"))
+            self.assertEqual(self.client.post(lid + "/progress", json=dict(section="s1")).json()["status"], "reading")
+            self.assertEqual(self.client.post(lid + "/progress", json=dict(section="s2")).json()["status"], "quiz")
+            wrong = self.client.post(lid + "/answers", json=dict(question="q1", option="b", confidence=90)).json()
+            self.assertFalse(wrong["correct"])
+            self.assertTrue(wrong["blindSpot"])
+            self.assertEqual((wrong["answer"], wrong["slip"]), ("a", "No"))
+            self.assertTrue(wrong["attempt"].startswith("att-"))
+            self.client.post(lid + "/answers", json=dict(question="q2", option="b", confidence=60))
+            done = self.client.post(lid + "/finish").json()
+            self.assertEqual((done["status"], done["score"], done["wrong"]), ("done", dict(correct=1, total=2), ["q1"]))
+            self.client.post(lid + "/answers", json=dict(question="q1", option="a", confidence=70))
+            self.assertEqual(self.client.get("/api/lessons").json()[0]["wrong"], [])
+            self.assertEqual(self.client.post(lid + "/answers", json=dict(question="q7", option="a", confidence=1)).status_code, 404)

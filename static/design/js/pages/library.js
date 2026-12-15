@@ -86,18 +86,11 @@ ST.pages = ST.pages || {};
   let lessons = null,
     lessonsFor = null,
     lessonsError = "";
-  const lessonStatus = (l) =>
-    !l.answer
-      ? ["now", "Not answered"]
-      : l.correct
-        ? ["done", "Correct · " + l.answer.confidence + "% confident"]
-        : [
-            "next",
-            (l.answer.confidence >= 80 ? "Possible blind spot" : "Wrong") +
-              " · " +
-              l.answer.confidence +
-              "% confident",
-          ];
+  const lessonStatus = (l) => [
+    l.status === "done" ? "done" : l.status === "new" ? "next" : "now",
+    ST.LESSON[l.status].label +
+      (l.score ? ` · ${l.score.correct} of ${l.score.total} correct` : ""),
+  ];
   const lessonList = () => {
     if (lessonsError)
       return ui.error("Lessons unavailable", lessonsError, "reload-lessons");
@@ -125,8 +118,8 @@ ST.pages = ST.pages || {};
     return `<ol class="roadmap">${lessons
       .map((l, i) => {
         const [st, word] = lessonStatus(l);
-        const mark = l.answer ? icon(l.correct ? "check" : "x", 15) : lessons.length - i;
-        return `<li class="${st}"><button type="button" data-act="open-pdf-lesson" data-id="${esc(l.id)}"><span class="road-mark">${mark}</span><span class="road-text"><b>${esc(l.title)}</b><small>${esc(word)} · ${esc(l.source)}</small></span>${icon("right", 16)}</button></li>`;
+        const mark = l.status === "done" ? icon("check", 15) : i + 1;
+        return `<li class="${st}"><button type="button" data-act="open-pdf-lesson" data-id="${esc(l.id)}"><span class="road-mark">${mark}</span><span class="road-text"><b>${esc(l.title)}</b><small>${esc(word)} · ${esc(l.sourceName)}</small></span>${icon("right", 16)}</button></li>`;
       })
       .join("")}</ol>`;
   };
@@ -294,8 +287,9 @@ ST.pages = ST.pages || {};
           btn.textContent = "Recalling PDF and teaching with Claude…";
           const l = await ST.api.pdf(d, "/lesson", {});
           if (!dlg.open) return;
-          loadLessons();
-          this.showLesson(d, l);
+          await ST.learn.load();
+          ST.learn.open(l.id);
+          return;
         } catch (err) {
           btn.disabled = false;
           btn.textContent = "Try again";
@@ -387,10 +381,7 @@ ST.pages = ST.pages || {};
           };
     },
     openLesson(id) {
-      const l = (lessons || []).find((x) => x.id === id);
-      const d = l && S().boot.documents.find((x) => x.id === l.document);
-      if (l && d) this.showLesson(d, l);
-      else ui.toast("Lesson unavailable. Reload the page.", "bad");
+      ST.learn.open(id);
     },
     async openDoc(id, section) {
       const d = S().boot.documents.find((x) => x.id === id);

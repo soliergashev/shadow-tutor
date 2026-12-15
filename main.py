@@ -385,9 +385,9 @@ async def pdf_lesson(subject: str, key: str):
     if row["state"] != "ready":
         raise HTTPException(409, "Wait for indexing to finish.")
     try:
-        lesson = await asyncio.wait_for(pdf_study.generate(row), 55)
+        lesson = await asyncio.wait_for(pdf_study.generate_rich(row), 130)
     except Exception as exc:
-        print("PDF lesson unavailable", type(exc).__name__)
+        print("PDF lesson unavailable", type(exc).__name__, str(exc)[:200])
         raise HTTPException(
             503,
             "Could not verify a lesson from this PDF. Check Cognee and Claude, then retry.",
@@ -400,7 +400,7 @@ async def pdf_lesson(subject: str, key: str):
         key,
         lesson.model_dump_json(),
     )
-    return dict(id=lesson_id, **lesson.model_dump(exclude={"correct", "feedback"}))
+    return await asyncio.to_thread(one_lesson, lesson_id)
 
 
 @api.get("/subjects/{subject}/lessons")
@@ -414,40 +414,189 @@ def all_lessons():
     return list_lessons()
 
 
+OPTION_IDS = "abcd"
+
+
+def lesson_view(r):
+    """A generated lesson in the shape the Lessons pages render.
+
+    Quiz answer keys stay on the server until a question is answered.
+    """
+    lesson = pdf_study.upgrade(r["content"])
+    sections = [
+        dict(
+            id=f"s{i + 1}",
+            title=s.title,
+            source=dict(doc=r["document"], label=s.quote),
+            blocks=[
+                {
+                    k: v
+                    for k, v in b.model_dump().items()
+                    if v not in ("", [], None) or k == "type"
+                }
+                for b in s.blocks
+            ],
+        )
+        for i, s in enumerate(lesson.sections)
+    ]
+    answers = db.sql(
+        "SELECT question, correct, finished FROM lesson_answers WHERE lesson=? ORDER BY rowid",
+        r["id"],
+    )
+    if r["response"] and not answers:  # v1 lessons answered before this format
+        old = json.loads(r["response"])
+        answers = [
+            dict(question="q1", correct=int(old["option"] == lesson.quiz[0].correct), finished=1)
+        ]
+    latest = {a["question"]: a["correct"] for a in answers}
+    read = [
+        x["section"]
+        for x in db.sql("SELECT section FROM lesson_progress WHERE lesson=?", r["id"])
+    ]
+    qids = [f"q{i + 1}" for i in range(len(lesson.quiz))]
+    finished = any(a["finished"] for a in answers)
+    score = (
+        dict(correct=sum(bool(latest.get(q)) for q in qids), total=len(qids))
+        if finished
+        else None
+    )
+    status = (
+        "done"
+        if score
+        else "quiz"
+        if len(set(read)) >= len(sections)
+        else "reading"
+        if read or answers
+        else "new"
+    )
+    return dict(
+        id=r["id"],
+        subject=r["subject"],
+        document=r["document"],
+        sourceName=r["source"],
+        title=lesson.title,
+        summary=lesson.summary,
+        minutes=lesson.minutes,
+        objectives=lesson.objectives,
+        source=dict(doc=r["document"]),
+        sections=sections,
+        terms=lesson.terms,
+        recap=lesson.recap,
+        quiz=[
+            dict(
+                id=qids[i],
+                section=f"s{q.section + 1}",
+                question=q.question,
+                options=[
+                    dict(id=OPTION_IDS[j], text=o.text) for j, o in enumerate(q.options)
+                ],
+            )
+            for i, q in enumerate(lesson.quiz)
+        ],
+        read=read,
+        status=status,
+        score=score,
+        wrong=[q for q in qids if q in latest and not latest[q]],
+    )
+
+
+LESSON_SQL = """SELECT l.id, l.document, l.content, l.response, e.title source,
+ e.subject FROM pdf_lessons l
+ JOIN entries e ON e.id = l.document AND e.kind = 'pdf'"""
+
+
 def list_lessons(subject=None):
-    """List generated PDF lessons; reveal the answer key only after an answer."""
     rows = db.sql(
-        """SELECT l.id, l.document, l.content, l.response, e.title source,
-         e.subject, a.state memory FROM pdf_lessons l
-         JOIN entries e ON e.id = l.document AND e.kind = 'pdf'
-          AND (? IS NULL OR e.subject = ?)
-         LEFT JOIN entries a ON a.id = 'att-' || l.id
-         ORDER BY l.rowid DESC""",
+        LESSON_SQL + " WHERE (? IS NULL OR e.subject = ?) ORDER BY l.rowid",
         subject,
         subject,
     )
-    out = []
-    for r in rows:
-        lesson = pdf_study.Lesson.model_validate_json(r["content"])
-        item = dict(
-            id=r["id"],
-            document=r["document"],
-            subject=r["subject"],
-            source=r["source"],
-            **lesson.model_dump(exclude={"correct", "feedback"}),
-        )
-        if r["response"]:
-            answer = json.loads(r["response"])
-            item.update(
-                answer=answer,
-                correct=answer["option"] == lesson.correct,
-                solution=lesson.choices[lesson.correct],
-                feedback=lesson.feedback,
-                attempt="att-" + r["id"],
-                memory="searchable" if r["memory"] == "ready" else r["memory"],
-            )
-        out.append(item)
-    return out
+    return [lesson_view(r) for r in rows]
+
+
+def one_lesson(lesson_id):
+    rows = db.sql(LESSON_SQL + " WHERE l.id = ?", lesson_id)
+    if not rows:
+        raise HTTPException(404, "Lesson not found")
+    return lesson_view(rows[0])
+
+
+class Progress(BaseModel):
+    section: str | None = Field(default=None, max_length=8)
+
+
+@api.post("/lessons/{lesson_id}/progress")
+def lesson_progress(lesson_id: str, body: Progress):
+    view = one_lesson(lesson_id)
+    if body.section:
+        if body.section not in {s["id"] for s in view["sections"]}:
+            raise HTTPException(404, "Section not found")
+        db.sql("INSERT OR IGNORE INTO lesson_progress VALUES(?,?)", lesson_id, body.section)
+    return one_lesson(lesson_id)
+
+
+class QuizAnswer(BaseModel):
+    question: str = Field(max_length=4)
+    option: str = Field(pattern="^[abcd]$")
+    confidence: int = Field(ge=0, le=100, strict=True)
+
+
+@api.post("/lessons/{lesson_id}/answers")
+def lesson_answer(lesson_id: str, body: QuizAnswer, tasks: BackgroundTasks):
+    rows = db.sql(LESSON_SQL + " WHERE l.id = ?", lesson_id)
+    if not rows:
+        raise HTTPException(404, "Lesson not found")
+    r = rows[0]
+    lesson = pdf_study.upgrade(r["content"])
+    qids = [f"q{i + 1}" for i in range(len(lesson.quiz))]
+    if body.question not in qids:
+        raise HTTPException(404, "Question not found")
+    q = lesson.quiz[qids.index(body.question)]
+    chosen = OPTION_IDS.index(body.option)
+    correct = chosen == q.correct
+    answer_id = str(uuid.uuid4())
+    db.sql(
+        "INSERT INTO lesson_answers(id,lesson,question,option,confidence,correct) VALUES(?,?,?,?,?,?)",
+        answer_id,
+        lesson_id,
+        body.question,
+        chosen,
+        body.confidence,
+        int(correct),
+    )
+    event = dict(
+        id="att-" + answer_id,
+        learner="Alex",
+        subject=r["subject"],
+        concept="pdf-" + r["document"],
+        source=r["document"],
+        question_id=lesson_id + ":" + body.question,
+        question=q.question,
+        answer=q.options[chosen].text,
+        correct=correct,
+        confidence=body.confidence,
+        date=datetime.now(timezone.utc).isoformat(),
+    )
+    row = db.save(event["id"], r["subject"], "event", lesson_id, json.dumps(event))
+    memory_state = queue(row, tasks)
+    return dict(
+        attempt=event["id"],
+        memory=memory_state["state"],
+        correct=correct,
+        chosen=body.option,
+        answer=OPTION_IDS[q.correct],
+        slip="" if correct else q.options[chosen].slip,
+        explain=q.explain,
+        confidence=body.confidence,
+        blindSpot=not correct and body.confidence >= 80,
+    )
+
+
+@api.post("/lessons/{lesson_id}/finish")
+def lesson_finish(lesson_id: str):
+    one_lesson(lesson_id)
+    db.sql("UPDATE lesson_answers SET finished=1 WHERE lesson=?", lesson_id)
+    return one_lesson(lesson_id)
 
 
 class PdfAnswer(BaseModel):

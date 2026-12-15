@@ -371,6 +371,10 @@ ST.api = (() => {
       call("/subjects/" + d.subject + "/pdf/" + d.id + path, body),
     attempt: (id) => call("/attempts/" + id),
     allLessons: () => call("/lessons"),
+    lessonProgress: (id, section) => call("/lessons/" + id + "/progress", { section }),
+    answerLesson: (id, question, option, confidence) =>
+      call("/lessons/" + id + "/answers", { question, option, confidence }),
+    finishLesson: (id) => call("/lessons/" + id + "/finish", {}),
     lessons: (subject) =>
       call("/subjects/" + encodeURIComponent(subject) + "/lessons"),
     download: async (d) => {

@@ -65,3 +65,9 @@ sql(
 
 sql("""CREATE TABLE IF NOT EXISTS pdf_lessons(
  id TEXT PRIMARY KEY, document TEXT, content TEXT, response TEXT)""")
+
+sql("""CREATE TABLE IF NOT EXISTS lesson_progress(
+ lesson TEXT, section TEXT, PRIMARY KEY(lesson, section))""")
+sql("""CREATE TABLE IF NOT EXISTS lesson_answers(
+ id TEXT PRIMARY KEY, lesson TEXT, question TEXT, option INTEGER,
+ confidence INTEGER, correct INTEGER, finished INTEGER DEFAULT 0)""")

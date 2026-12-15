@@ -1,7 +1,7 @@
 /* App shell: state, routing, global actions, the demo guide and startup. */
 (() => {
   const { ui, esc, icon, $, $$, sleep } = ST;
-  const ROUTES = ["dashboard", "subjects", "library", "lessons", "lesson", "brain"];
+  const ROUTES = ["dashboard", "subjects", "library", "lessons", "study", "quiz", "lesson", "brain"];
 
   const freshChallenge = () => ({
     status: "loading",
@@ -74,7 +74,7 @@
           `<li>${to ? `<a href="#${to}">${esc(t)}</a>` : `<span${i === a.length - 1 ? ' aria-current="page"' : ""}>${esc(t)}</span>`}</li>`,
       )
       .join("");
-    const nav = S.route === "library" ? "subjects" : S.route;
+    const nav = S.route === "library" ? "subjects" : ["study", "quiz"].includes(S.route) ? "lessons" : S.route;
     $$("#nav a").forEach((a) =>
       a.getAttribute("href") === "#" + nav
         ? a.setAttribute("aria-current", "page")
@@ -430,7 +430,8 @@
     }
     if (t.closest("#pop") && t.dataset.act !== "note") closePop();
     if (t.closest("#nav")) document.body.classList.remove("nav-open");
-    if (S.boot || t.dataset.act === "boot-again") act[t.dataset.act]?.(t);
+    if (S.boot || t.dataset.act === "boot-again")
+      (act[t.dataset.act] || ST.pageActions?.[t.dataset.act])?.(t);
   });
   document.addEventListener("input", (e) => {
     const t = e.target;
