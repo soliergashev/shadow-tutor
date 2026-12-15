@@ -216,3 +216,5 @@ body.locked{display:block}
 #pdf-feedback h3, #pdf-feedback small { display:block; margin: 16px 0 6px; }
 .dlg:has(#pdf-quiz) summary { color: var(--purple); cursor:pointer; font-weight:600; margin:16px 0 8px; }
 .dlg:has(#study) footer { flex-wrap:wrap; }
+
+.lesson-groups { display: grid; gap: 20px; max-width: 760px; }

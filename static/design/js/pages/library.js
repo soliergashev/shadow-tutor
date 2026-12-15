@@ -132,7 +132,7 @@ ST.pages = ST.pages || {};
   };
   async function loadLessons() {
     const id = subject().id;
-    if (id === "cloud") return;
+    if (id === "cloud") return ST.pages.lessons?.reload();
     try {
       const list = await ST.api.lessons(id);
       if (subject().id !== id) return;
@@ -142,6 +142,7 @@ ST.pages = ST.pages || {};
     } catch (e) {
       lessonsError = e.message;
     }
+    ST.pages.lessons?.reload();
     const box = S().route === "library" && $("#lesson-list");
     if (box) box.innerHTML = lessonList();
     const count = S().route === "library" && $("#lesson-count");

@@ -216,6 +216,10 @@ class Tests(unittest.TestCase):
             for hidden in ("correct", "feedback", "solution", "answer"):
                 self.assertNotIn(hidden, listed[0])
             self.assertEqual(self.client.get("/api/subjects/cloud/lessons").json(), [])
+            everywhere = self.client.get("/api/lessons").json()
+            self.assertEqual([x["id"] for x in everywhere], [quiz["id"]])
+            self.assertEqual(everywhere[0]["subject"], "python")
+            self.assertNotIn("solution", everywhere[0])
             endpoint = base + "/lesson/" + quiz["id"] + "/answer"
             body = dict(option=0, confidence=90)
             a = self.client.post(endpoint, json=body).json()

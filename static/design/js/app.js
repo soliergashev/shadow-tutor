@@ -1,7 +1,7 @@
 /* App shell: state, routing, global actions, the demo guide and startup. */
 (() => {
   const { ui, esc, icon, $, $$, sleep } = ST;
-  const ROUTES = ["dashboard", "subjects", "library", "lesson", "brain"];
+  const ROUTES = ["dashboard", "subjects", "library", "lessons", "lesson", "brain"];
 
   const freshChallenge = () => ({
     status: "loading",
@@ -331,6 +331,8 @@
     },
     "open-doc": (e) => L.openDoc(e.dataset.id, e.dataset.section),
     "open-pdf-lesson": (e) => L.openLesson(e.dataset.id),
+    "open-any-lesson": (e) => ST.pages.lessons.open(e.dataset.id),
+    "reload-all-lessons": () => ST.pages.lessons.reload(),
     "reload-lessons": () => L.loadLessons(),
     "open-attempt": (e) => openAttempt(e.dataset.id),
     "open-node": (e) => {

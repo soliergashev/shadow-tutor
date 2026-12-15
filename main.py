@@ -405,14 +405,25 @@ async def pdf_lesson(subject: str, key: str):
 
 @api.get("/subjects/{subject}/lessons")
 def pdf_lessons(subject: str):
-    """List generated PDF lessons; reveal the answer key only after an answer."""
     check(subject)
+    return list_lessons(subject)
+
+
+@api.get("/lessons")
+def all_lessons():
+    return list_lessons()
+
+
+def list_lessons(subject=None):
+    """List generated PDF lessons; reveal the answer key only after an answer."""
     rows = db.sql(
         """SELECT l.id, l.document, l.content, l.response, e.title source,
-         a.state memory FROM pdf_lessons l
-         JOIN entries e ON e.id = l.document AND e.subject = ? AND e.kind = 'pdf'
+         e.subject, a.state memory FROM pdf_lessons l
+         JOIN entries e ON e.id = l.document AND e.kind = 'pdf'
+          AND (? IS NULL OR e.subject = ?)
          LEFT JOIN entries a ON a.id = 'att-' || l.id
          ORDER BY l.rowid DESC""",
+        subject,
         subject,
     )
     out = []
@@ -421,6 +432,7 @@ def pdf_lessons(subject: str):
         item = dict(
             id=r["id"],
             document=r["document"],
+            subject=r["subject"],
             source=r["source"],
             **lesson.model_dump(exclude={"correct", "feedback"}),
         )
