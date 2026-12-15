@@ -75,6 +75,10 @@ Cloud Computing has a reviewed question bank. Uploaded PDFs support generated as
 
 A wrong answer at 80% confidence or above flags a possible blind spot. The gap equals average confidence minus accuracy over the last five answers for each concept. A correct follow-up shows Improving. Mastery requires two different correct application questions across sessions since the last miss.
 
+## Development memory over Cognee MCP
+
+“How was I built?” is answered from a separate Cognee MCP server (`cognee/cognee-mcp`, streamable HTTP) with its own store under `data/mcp-cognee`, so it never shares files with the learner store. `memory.py decision` writes the reviewed checkpoint excerpt with the MCP `remember` tool and confirms it with `recall`; `GET /api/decision` reads it with MCP `recall` (`mcp_memory.py`). Compose starts it as `memory-mcp` on the internal network only (no published port) and sets `MCP_ALLOWED_HOSTS=memory-mcp:*`. The image runs as UID 1000, so on Linux run `chown -R 1000:1000 <data>/mcp-cognee` once. Then `docker compose exec tutor python memory.py decision`. If the MCP server is down, the dialog reports that development memory is unavailable.
+
 ## Decision and provenance
 
 Entire checkpoint **01M9XMV57F2XJV43FVSX4R6T6P** records a Ladybug file lock when two verifiers overlapped. We added one owner per store and a single worker with a persistent event loop. The competing owner was rejected immediately. A fresh sequential process recovered both Docker sections and all three warm-ups offline. The first paragraph in samples/decision.txt is an excerpt from the checkpoint. The second summarizes the change and test.

@@ -15,10 +15,11 @@ PDF lessons extend the same loop to any text PDF: Claude writes a structured les
 **Bonus criteria implemented**
 - **App explains its own development** · the reviewed checkpoint excerpt is stored in its own Cognee dataset and recalled by “How was I built?” (`GET /api/decision` in `main.py`, `memory.py decision`, `samples/decision.txt`).
 - **Memory that learns** · after a belief-changing attempt (a confident error, or the correct answer that fixes an earlier miss), the Cognee worker calls `cognee.improve(dataset, review_conflicts=True)`; the result and time are shown as “graph refined” (`memory.refine`, `memory.changes_belief`, `worker.improve`, test `test_memory_that_learns`).
+- **Cognee MCP server** · development memory is written and read through a separate Cognee MCP server (`cognee/cognee-mcp`, streamable HTTP) with its own store: `memory.py decision` calls the MCP `remember` tool and “How was I built?” calls MCP `recall` (`mcp_memory.py`, `GET /api/decision`, `memory-mcp` service in `compose.yaml`, test `test_development_memory_over_mcp`). Learner memory stays on the Python SDK.
 - **Visible memory** · “Why this question?” shows the recalled attempt and section IDs, My Brain colors concepts from recalled attempts, quiz answers show “Saved to Cognee · att-…”, and PDF lessons show the verbatim source quote for each section (`static/design/js/pages/dashboard.js`, `brain.js`, `learn.js`).
 - **Snyk** · see `SECURITY.md` for what was scanned, fixed and left open.
 
-Not attempted: ontology grounding, Cognee MCP server, multi-agent memory, Entire Trails.
+Not attempted: ontology grounding, multi-agent memory, agent actions, Entire Trails. Next steps: move learner memory onto the MCP server too, and use graph-mode recall alongside chunk recall.
 
 **Entire decision** · `01M9XMV57F2XJV43FVSX4R6T6P` · [Commit 01d4fb0](https://github.com/soliergashev/shadow-tutor/commit/01d4fb0)
 
