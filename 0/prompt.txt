@@ -1,0 +1,5 @@
+i see success metric for cognee is: 'Success check: load your two sample files, quit, rerun only the ask step, and get an answer grounded in that sample data. That restart is exactly what judges will look for.'. Do we meet this success criteria?
+
+---
+
+can you add this success case in our README file in short, why cognee usage meets this success criteria
