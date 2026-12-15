@@ -1,0 +1,3 @@
+{"id": "att-2026-12-10-001", "date": "2026-12-10", "question_id": "LNX-01", "concept": "linux-file-permissions", "question": "What does chmod 755 give the file owner?", "answer": "Read, write and execute", "confidence": 80, "correct": true}
+{"id": "att-2026-12-11-002", "date": "2026-12-11", "question_id": "LNX-02", "concept": "linux-processes", "question": "Which command lists running processes?", "answer": "ps aux", "confidence": 90, "correct": true}
+{"id": "att-2026-12-12-003", "date": "2026-12-12", "question_id": "CLD-01", "concept": "cloud-service-models", "question": "Is a managed container runtime closer to IaaS or PaaS?", "answer": "PaaS", "confidence": 60, "correct": true}

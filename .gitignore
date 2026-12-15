@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+# python
+.venv*/
+venv/
+__pycache__/
+*.pyc
+# cognee / memory stores
+.cognee*/
+cognee_data/
+cognee_system/
+.data_storage/
+data_storage/
+.cognee_system/
+*.db
+*.sqlite
+*.sqlite3
+*.lancedb/
+# runtime
+uploads/
+logs/
+*.log
+.DS_Store
+.claude/settings.local.json
