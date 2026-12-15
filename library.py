@@ -56,3 +56,8 @@ def read(row):
 
 def state(key, value):
     sql("UPDATE entries SET state=? WHERE id=?", value, key)
+
+
+sql(
+    "CREATE TABLE IF NOT EXISTS subjects(id TEXT PRIMARY KEY, title TEXT UNIQUE COLLATE NOCASE, description TEXT)"
+)

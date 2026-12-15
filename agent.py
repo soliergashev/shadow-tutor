@@ -156,5 +156,41 @@ async def review(focus=None):
         section=notes[section],
         prior=prior or events[-1],
         activity=log,
-        graph=graph(events),
+        graph=dict(**graph(events), events=events),
     )
+
+
+async def tutor(concept, question, conversation):
+    log = []
+    events, notes = await evidence(log)
+    name, source, *_ = LESSONS[concept]
+    history = [e for e in events if e["concept"] == concept][-3:]
+    prompt = f"You are Alex's tutor for {name}. Give a concise plain text response in up to 90 words. Ground your answer in this lesson, cite {source}. Do not claim progress beyond the supplied attempts. Stay on this lesson. For hints avoid giving away the answer.\nLesson: {notes[source]['text']}\nRecalled attempts: {json.dumps(history)}"
+    async with httpx.AsyncClient(timeout=20) as client:
+        response = await client.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={
+                "x-api-key": os.environ["ANTHROPIC_API_KEY"],
+                "anthropic-version": "2023-06-01",
+            },
+            json=dict(
+                model=MODEL,
+                max_tokens=900,
+                system=prompt,
+                messages=[
+                    dict(
+                        role="user",
+                        content=json.dumps(
+                            dict(previous=conversation, question=question)
+                        ),
+                    )
+                ],
+            ),
+        )
+        response.raise_for_status()
+        answer = "".join(
+            b["text"] for b in response.json()["content"] if b["type"] == "text"
+        )
+        if not answer:
+            raise ValueError("Empty tutor reply")
+        return {"text": answer}

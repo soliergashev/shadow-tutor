@@ -1,0 +1,30 @@
+/* Design tokens. Change the brand here; components only use these names. */
+@font-face { font-family: "Geist"; src: url("../assets/fonts/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("../assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light;
+  --bg: #f8f7f9;  --surface: #ffffff;  --sunken: #f3f1f7;
+  --ink: #1d1633;  --ink-2: #5d5670;  --ink-3: #6f687f;
+  --line: #e6e2ee;  --line-2: #d3cce2;
+  --purple: #43278f;  --purple-deep: #321b70;  --violet: #6b48db;
+  --lav-1: #f3effd;  --lav-2: #e5dcfb;  --lav-3: #c6b8f5;
+
+  /* Learning states: fill for shapes, text and tint for labels */
+  --mastered: #12a673;    --mastered-text: #08694a;   --mastered-tint: #e0f5ec;
+  --improving: #a5cf3a;   --improving-text: #3d6a12;  --improving-tint: #edf6dc;
+  --learning: #f0a11d;    --learning-text: #7d4c00;   --learning-tint: #fdf0d5;
+  --struggling: #f05a5b;  --struggling-text: #a92431; --struggling-tint: #fde8e7;
+  --unassessed: #a6a1b3;  --unassessed-text: #57526a; --unassessed-tint: #eeecf2;
+
+  --font: "Geist", "Inter", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --r-s: 8px;  --r-m: 12px;  --r-l: 18px;
+  --shadow-1: 0 1px 2px rgb(40 24 90 / .05);
+  --shadow-2: 0 12px 32px -8px rgb(40 24 90 / .2), 0 2px 6px rgb(40 24 90 / .06);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+[data-status=mastered] { --s: var(--mastered); --s-text: var(--mastered-text); --s-tint: var(--mastered-tint); }
+[data-status=improving] { --s: var(--improving); --s-text: var(--improving-text); --s-tint: var(--improving-tint); }
+[data-status=learning] { --s: var(--learning); --s-text: var(--learning-text); --s-tint: var(--learning-tint); }
+[data-status=struggling] { --s: var(--struggling); --s-text: var(--struggling-text); --s-tint: var(--struggling-tint); }
+[data-status=unassessed] { --s: var(--unassessed); --s-text: var(--unassessed-text); --s-tint: var(--unassessed-tint); }

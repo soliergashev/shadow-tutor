@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shadow Tutor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/static/design/assets/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/design/css/tokens.css">
+<link rel="stylesheet" href="/static/design/css/app.css">
+</head>
+<body class="locked">
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+  <a class="brand" href="#dashboard"><img src="/static/design/assets/logo-mark.svg" width="38" height="38" alt=""><span>Shadow Tutor</span></a>
+  <nav id="nav" aria-label="Main">
+    <a href="#dashboard"><i data-icon="dashboard"></i>Dashboard</a>
+    <a href="#subjects"><i data-icon="subjects"></i>My Subjects</a>
+    <a href="#lesson"><i data-icon="tutor"></i>AI Tutor</a>
+    <a href="#brain"><i data-icon="brain"></i>My Brain</a>
+    <button type="button" data-act="history" data-id="all"><i data-icon="history"></i>Learning History</button>
+    <button type="button" data-act="settings"><i data-icon="settings"></i>Settings</button>
+  </nav>
+  <section class="guide" id="guide"></section>
+  <button type="button" class="profile" data-act="settings"><span class="avatar">AM</span><span><b>Alex Morgan</b><small>Student</small></span></button>
+</aside>
+<div class="scrim"></div>
+<div class="shell">
+  <header class="topbar">
+    <button type="button" class="icon-btn burger" data-act="toggle-nav" aria-label="Open menu"><i data-icon="menu"></i></button>
+    <nav class="crumb-nav" aria-label="Breadcrumb"><ol id="crumbs"></ol></nav>
+    <span class="sample top-sample">Live · Synthetic learner</span>
+    <div class="search"><i data-icon="search" data-size="17"></i><label class="sr" for="search">Search</label><input id="search" type="search" placeholder="Search concepts, lessons, files" autocomplete="off"><div id="search-results" class="results" hidden></div></div>
+    <button type="button" class="streak" data-act="open-streak" data-pop aria-expanded="false" aria-label="Learning streak"><i data-icon="flame" data-size="18"></i><span id="streak-count">–</span></button>
+    <button type="button" class="icon-btn bell" data-act="open-notes" data-pop aria-expanded="false" aria-label="Notifications"><i data-icon="bell"></i><span id="bell-dot"></span></button>
+    <button type="button" class="avatar" data-act="open-user" data-pop aria-expanded="false" aria-label="Account">AM</button>
+  </header>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<script src="/static/design/js/icons.js"></script>
+<script src="/static/design/js/api.js"></script>
+<script src="/static/design/js/components.js"></script>
+<script src="/static/design/js/graph.js"></script>
+<script src="/static/design/js/pages/dashboard.js"></script>
+<script src="/static/design/js/pages/subjects.js"></script>
+<script src="/static/design/js/pages/library.js"></script>
+<script src="/static/design/js/pages/lesson.js"></script>
+<script src="/static/design/js/pages/brain.js"></script>
+<script src="/static/design/js/app.js"></script>
+</body>
+</html>

@@ -65,6 +65,11 @@ async def limit(request: Request, call_next):
 
 @app.get("/")
 def home():
+    return FileResponse("static/design/index.html")
+
+
+@app.get("/classic")
+def classic():
     return FileResponse("static/index.html")
 
 
@@ -84,18 +89,49 @@ def auth(x_password: str = Header(default="")):
 api = APIRouter(prefix="/api", dependencies=[Depends(auth)])
 
 
+def catalog():
+    return {
+        **SUBJECTS,
+        **{row["id"]: row["title"] for row in db.sql("SELECT * FROM subjects")},
+    }
+
+
+class Subject(BaseModel):
+    title: str = Field(min_length=1, max_length=48)
+    description: str = Field(default="", max_length=140)
+
+
+@api.post("/subjects")
+def create_subject(body: Subject):
+    title = body.title.strip()
+    if not title or title.casefold() in {v.casefold() for v in catalog().values()}:
+        raise HTTPException(409, "Choose a unique subject name")
+    key = "s" + uuid.uuid4().hex
+    db.sql(
+        "INSERT OR IGNORE INTO subjects VALUES(?,?,?)",
+        key,
+        title,
+        body.description.strip(),
+    )
+    if key not in catalog():
+        raise HTTPException(409, "Subject exists")
+    return {"id": key}
+
+
 def check(subject, live=False):
-    if subject not in SUBJECTS or live and subject != "cloud":
+    if subject not in catalog() or live and subject != "cloud":
         raise HTTPException(404, "Lesson unavailable for this subject")
 
 
 @api.get("/subjects")
 def subjects():
+    descriptions = {r["id"]: r["description"] for r in db.sql("SELECT * FROM subjects")}
     return [
         dict(
             id=k,
             title=v,
-            example=k != "cloud",
+            example=k in SUBJECTS and k != "cloud",
+            description=descriptions.get(k, ""),
             **db.sql(
                 "SELECT count(*) documents FROM entries WHERE kind!='event' AND subject=?",
                 k,
@@ -105,7 +141,7 @@ def subjects():
                 k,
             )[0]["n"]
         )
-        for k, v in SUBJECTS.items()
+        for k, v in catalog().items()
     ]
 
 
@@ -202,13 +238,13 @@ async def network(subject: str):
     if subject != "cloud":
         return dict(nodes=[], authored=[])
     events, _ = await personalize(agent.evidence([]))
-    return graph(events)
+    return dict(**graph(events), events=events)
 
 
 class Submission(BaseModel):
     submission_id: uuid.UUID
     session: uuid.UUID
-    option: int = Field(ge=0, le=1, strict=True)
+    option: int = Field(ge=0, strict=True)
     confidence: int = Field(ge=0, le=100, strict=True)
 
 
@@ -219,6 +255,8 @@ def grade(question: str, sub: Submission, tasks: BackgroundTasks):
     key = "att-" + str(sub.submission_id)
     concept = question[:-1]
     prompt, choices, correct = BANK[question]
+    if sub.option >= len(choices):
+        raise HTTPException(422, "Choose one of the offered answers")
     event = dict(
         id=key,
         learner="Alex",
@@ -238,7 +276,10 @@ def grade(question: str, sub: Submission, tasks: BackgroundTasks):
     if any(stored[k] != v for k, v in event.items() if k != "date"):
         raise HTTPException(409, "Submission ID already used")
     return dict(
-        **queue(row, tasks), correct=stored["correct"], feedback=LESSONS[concept][2]
+        **queue(row, tasks),
+        answer=correct,
+        correct=stored["correct"],
+        feedback=LESSONS[concept][2]
     )
 
 
@@ -274,6 +315,21 @@ async def decision():
     if memory.CHECKPOINT not in evidence:
         raise HTTPException(503, "Development memory unavailable")
     return evidence[memory.CHECKPOINT]
+
+
+class TutorQuestion(BaseModel):
+    concept: str
+    question: str = Field(min_length=1, max_length=600)
+    previous: list[str] = Field(default_factory=list, max_length=6)
+
+
+@api.post("/tutor")
+async def tutor(body: TutorQuestion):
+    if body.concept not in LESSONS:
+        raise HTTPException(404)
+    return await personalize(
+        agent.tutor(body.concept, body.question, [m[:700] for m in body.previous])
+    )
 
 
 app.include_router(api)

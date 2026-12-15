@@ -102,3 +102,47 @@ class Tests(unittest.TestCase):
         miss = dict(concept="volumes", question_id="volumes1", correct=False)
         action, options, _ = agent.candidates([miss, miss], None)
         self.assertEqual(options, ["containers0"])
+
+    def test_desktop_and_classic(self):
+        html = self.client.get("/").text
+        self.assertIn("/static/design/js/api.js", html)
+        self.assertNotIn("mock-backend", html)
+        self.assertEqual(self.client.get("/classic").status_code, 200)
+        self.assertEqual(
+            self.client.get("/static/design/assets/logo-mark.svg").status_code, 200
+        )
+
+    def test_new_subject(self):
+        path = "/api/subjects"
+        data = {"title": "Databases", "description": "Transactions"}
+        key = self.client.post(path, json=data).json()["id"]
+        saved = next(s for s in self.client.get(path).json() if s["id"] == key)
+        self.assertEqual(saved["description"], data["description"])
+        self.assertEqual(self.client.get(f"{path}/{key}/documents").json(), [])
+        self.assertEqual(
+            self.client.post(path, json={"title": "databases"}).status_code, 409
+        )
+
+    def test_tutor_requires_recall(self):
+        with patch.object(worker, "execute", side_effect=RuntimeError):
+            self.assertEqual(
+                self.client.post(
+                    "/api/tutor", json=dict(concept="images", question="A hint?")
+                ).status_code,
+                503,
+            )
+
+    def test_choices(self):
+        for key, (_, choices, correct) in main.BANK.items():
+            self.assertEqual(len(set(choices)), 4)
+            self.assertIn(correct, range(4))
+        body = dict(
+            option=4,
+            submission_id=str(uuid.uuid4()),
+            confidence=80,
+            session=str(uuid.uuid4()),
+        )
+        self.assertEqual(
+            self.client.post("/api/questions/images0/attempts", json=body).status_code,
+            422,
+        )

@@ -42,7 +42,15 @@ function login() {
     '<section id="login" class="focus"><div class="tag">Shadow Tutor · Demo</div><h2>Welcome back, Alex.</h2><form><label>Demo password<input type="password" autocomplete="current-password" required></label><p role="alert"></p><button class="primary">Sign in →</button></form></section>';
   $("#login form").onsubmit = async (e) => {
     e.preventDefault();
-    password = $("#login input").value;
+    const input = $("#login input");
+    const candidate = input.value.trim().replace(/[\u200B-\u200D\u2060\uFEFF]/g, "");
+    if (!candidate || /[^\x20-\x7E]/.test(candidate)) {
+      $("#login p").textContent =
+        "Paste only the demo password. It uses standard English keyboard characters.";
+      input.select();
+      return;
+    }
+    password = candidate;
     try {
       await api("/subjects");
       session = crypto.randomUUID();

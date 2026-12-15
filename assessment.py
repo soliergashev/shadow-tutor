@@ -25,47 +25,92 @@ LESSONS = {
 BANK = {
     "images0": (
         "What is a Docker image?",
-        ["A running process", "A read-only template"],
+        [
+            "A running process",
+            "A read-only template",
+            "A writable data volume",
+            "A network connecting containers",
+        ],
         1,
     ),
     "images1": (
         "You run one image twice. What do you have?",
-        ["One image and two containers", "Two images and one container"],
+        [
+            "One image and two containers",
+            "Two images and one container",
+            "Two images and two containers",
+            "One running image with no containers",
+        ],
         0,
     ),
     "images2": (
         "You delete the only container made from a local image. What remains?",
-        ["Nothing", "The original image"],
+        [
+            "Nothing",
+            "The original image",
+            "Only the container’s writable layer",
+            "The image with your local edits",
+        ],
         1,
     ),
     "containers0": (
         "Where do ordinary writes go without a mount?",
-        ["The shared image", "The container’s own layer"],
+        [
+            "The shared image",
+            "The container’s own layer",
+            "A new named volume",
+            "A shared directory in every container",
+        ],
         1,
     ),
     "containers1": (
         "Two containers share an image. You edit a local file in A. What changes in B?",
-        ["Nothing", "The same file changes"],
+        [
+            "Nothing",
+            "The same file changes",
+            "B restarts automatically",
+            "B loses its writable layer",
+        ],
         0,
     ),
     "containers2": (
-        "You start another container after editing the first one. Does it inherit those local edits?",
-        ["Yes", "No"],
+        "You edit a local file in one container. Does a new container from the same image inherit the edit?",
+        [
+            "Yes",
+            "No",
+            "Only if the first container is running",
+            "Only if you reuse the container name",
+        ],
         1,
     ),
     "volumes0": (
         "Which storage survives container removal?",
-        ["A named volume", "The writable layer"],
+        [
+            "A named volume",
+            "The writable layer",
+            "A directory inside the unmounted container",
+            "A temporary file in the writable layer",
+        ],
         0,
     ),
     "volumes1": (
         "You replace a database container. How can it read the old mounted data?",
-        ["Use the same image alone", "Attach the original named volume"],
+        [
+            "Use the same image alone",
+            "Attach the original named volume",
+            "Reuse the container name",
+            "Keep the same port mapping",
+        ],
         1,
     ),
     "volumes2": (
         "A log is written outside any mount. You remove the container. Where is the log?",
-        ["It was deleted", "In the original image"],
+        [
+            "It was deleted",
+            "In the original image",
+            "In a new named volume",
+            "In the next container you start",
+        ],
         0,
     ),
 }
