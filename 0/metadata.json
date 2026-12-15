@@ -1,0 +1,60 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XPK94502YJRC3NGG9DDJFB",
+  "session_id": "01a27b42-e03a-7383-a3b8-f684c06808b3",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T20:34:10.928135Z",
+  "branch": "main",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".dockerignore",
+    ".env.example",
+    "Dockerfile",
+    "README.md",
+    "SUBMISSION.md",
+    "agent.py",
+    "compose.yaml",
+    "config.py",
+    "library.py",
+    "main.py",
+    "memory.py",
+    "tests/live.py",
+    "tests/restart.py",
+    "tests/test_app.py",
+    "worker.py"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "6a773f9aa8f0",
+  "checkpoint_transcript_start": 631,
+  "transcript_lines_at_start": 631,
+  "compact_transcript_start": 110,
+  "token_usage": {
+    "input_tokens": 26451,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4816334,
+    "output_tokens": 8056,
+    "api_call_count": 51
+  },
+  "session_token_usage": {
+    "input_tokens": 100753,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 9359560,
+    "output_tokens": 31318,
+    "api_call_count": 136
+  },
+  "redaction": {
+    "replacements": 82,
+    "layers": {
+      "betterleaks": 28,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 42,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
