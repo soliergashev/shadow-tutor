@@ -370,6 +370,8 @@ ST.api = (() => {
     pdf: (d, path, body) =>
       call("/subjects/" + d.subject + "/pdf/" + d.id + path, body),
     attempt: (id) => call("/attempts/" + id),
+    lessons: (subject) =>
+      call("/subjects/" + encodeURIComponent(subject) + "/lessons"),
     download: async (d) => {
       const blob = await call(
         "/subjects/" + d.subject + "/pdf/" + d.id,

@@ -330,6 +330,8 @@
       ST.go("lesson");
     },
     "open-doc": (e) => L.openDoc(e.dataset.id, e.dataset.section),
+    "open-pdf-lesson": (e) => L.openLesson(e.dataset.id),
+    "reload-lessons": () => L.loadLessons(),
     "open-attempt": (e) => openAttempt(e.dataset.id),
     "open-node": (e) => {
       S.node = e.dataset.id;

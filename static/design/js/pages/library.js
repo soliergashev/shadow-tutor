@@ -78,6 +78,76 @@ ST.pages = ST.pages || {};
       .join("")}</ol>`;
   };
 
+  const verdict = (correct, confidence, solution, feedback, note) =>
+    `<h3>${correct ? "Correct!" : confidence >= 80 ? "Possible blind spot" : "Review this answer"}</h3>
+    <p><b>${esc(solution)}</b> · ${esc(feedback)}</p><small>${esc(note)}</small>`;
+
+  // Generated PDF lessons for custom subjects. Cloud Computing keeps its authored roadmap.
+  let lessons = null,
+    lessonsFor = null,
+    lessonsError = "";
+  const lessonStatus = (l) =>
+    !l.answer
+      ? ["now", "Not answered"]
+      : l.correct
+        ? ["done", "Correct · " + l.answer.confidence + "% confident"]
+        : [
+            "next",
+            (l.answer.confidence >= 80 ? "Possible blind spot" : "Wrong") +
+              " · " +
+              l.answer.confidence +
+              "% confident",
+          ];
+  const lessonList = () => {
+    if (lessonsError)
+      return ui.error("Lessons unavailable", lessonsError, "reload-lessons");
+    if (lessons === null || lessonsFor !== subject().id)
+      return '<p class="muted small">Loading lessons…</p>';
+    if (!lessons.length) {
+      const ready = S().boot.documents.find(
+        (d) => d.subject === subject().id && d.pdf && d.state === "ready",
+      );
+      return ui.empty(
+        "list",
+        "No lessons yet",
+        ready
+          ? "Open a ready PDF and choose Generate lesson & quiz. Every lesson you generate is kept here."
+          : "Upload a text PDF. When it is ready, generate a lesson and quiz from it.",
+        ready
+          ? ui.button("Generate from " + ready.name, {
+              act: "open-doc",
+              kind: "primary",
+              data: 'data-id="' + esc(ready.id) + '"',
+            })
+          : "",
+      );
+    }
+    return `<ol class="roadmap">${lessons
+      .map((l, i) => {
+        const [st, word] = lessonStatus(l);
+        const mark = l.answer ? icon(l.correct ? "check" : "x", 15) : lessons.length - i;
+        return `<li class="${st}"><button type="button" data-act="open-pdf-lesson" data-id="${esc(l.id)}"><span class="road-mark">${mark}</span><span class="road-text"><b>${esc(l.title)}</b><small>${esc(word)} · ${esc(l.source)}</small></span>${icon("right", 16)}</button></li>`;
+      })
+      .join("")}</ol>`;
+  };
+  async function loadLessons() {
+    const id = subject().id;
+    if (id === "cloud") return;
+    try {
+      const list = await ST.api.lessons(id);
+      if (subject().id !== id) return;
+      lessons = list;
+      lessonsFor = id;
+      lessonsError = "";
+    } catch (e) {
+      lessonsError = e.message;
+    }
+    const box = S().route === "library" && $("#lesson-list");
+    if (box) box.innerHTML = lessonList();
+    const count = S().route === "library" && $("#lesson-count");
+    if (count && lessonsFor === id) count.textContent = lessons.length ? lessons.length + " generated" : "";
+  }
+
   const refresh = () => {
     if (S().route !== "library") return;
     $("#doc-list").innerHTML = docList();
@@ -141,10 +211,15 @@ ST.pages = ST.pages || {};
               <button type="button" class="link" data-act="sample-upload">Use a sample file</button></div>
             <div id="doc-list">${docList()}</div></section>
           <section><h2 class="section-title">Course concepts</h2><div id="concept-list">${conceptList()}</div></section></div>
-          <section class="card road-card"><div class="panel-head"><h2 class="card-title">Learning roadmap</h2>${ui.sample("Course outline")}</div>${roadmap()}</section></div></div>`;
+          ${
+            subject().id === "cloud"
+              ? `<section class="card road-card"><div class="panel-head"><h2 class="card-title">Learning roadmap</h2>${ui.sample("Course outline")}</div>${roadmap()}</section>`
+              : `<section class="card road-card"><div class="panel-head"><h2 class="card-title">Lessons</h2><span class="muted small" id="lesson-count"></span></div><div id="lesson-list">${lessonList()}</div></section>`
+          }</div></div>`;
     },
     mount() {
       watch();
+      loadLessons();
       const d = $("#drop");
       ["dragenter", "dragover"].forEach((t) =>
         d.addEventListener(t, (e) => {
@@ -185,6 +260,7 @@ ST.pages = ST.pages || {};
       });
     },
     upload,
+    loadLessons,
     async pdf(d) {
       const dlg = ui.dialog({
         kind: "drawer",
@@ -217,7 +293,19 @@ ST.pages = ST.pages || {};
           btn.textContent = "Recalling PDF and teaching with Claude…";
           const l = await ST.api.pdf(d, "/lesson", {});
           if (!dlg.open) return;
-          const view = ui.dialog({
+          loadLessons();
+          this.showLesson(d, l);
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "Try again";
+          ui.toast(err.message, "bad");
+        }
+      };
+    },
+    showLesson(d, l) {
+      const answered = !!l.answer,
+        right = answered ? l.choices.indexOf(l.solution) : -1;
+      const view = ui.dialog({
             kind: "drawer",
             title: l.title,
             sub: "Claude · " + d.name,
@@ -228,14 +316,24 @@ ST.pages = ST.pages || {};
             <form id="pdf-quiz" class="form"><h3 class="question">${esc(l.question)}</h3>
             ${ui.options(
               l.choices.map((text, i) => ({ id: String(i), text })),
-              { name: "pdf-option" },
+              answered
+                ? {
+                    name: "pdf-option",
+                    result: {
+                      answer: String(right),
+                      chosen: String(l.answer.option),
+                      correct: l.correct,
+                    },
+                  }
+                : { name: "pdf-option" },
             )}
-            ${ui.confidence(50, "pdf-confidence")}
-            <button type="submit" class="btn primary">Check answer</button></form>
-            <div id="pdf-feedback" aria-live="polite"></div>`,
+            ${ui.confidence(answered ? l.answer.confidence : 50, "pdf-confidence", answered)}
+            ${answered ? "" : '<button type="submit" class="btn primary">Check answer</button>'}</form>
+            <div id="pdf-feedback" aria-live="polite">${answered ? verdict(l.correct, l.answer.confidence, l.solution, l.feedback, l.memory === "searchable" ? "Saved to Cognee · " + l.attempt : "Memory " + (l.memory || "pending")) : ""}</div>`,
             foot: '<button class="btn secondary" id="pdf-return">Back to PDF</button>',
           });
           $("#pdf-return", view).onclick = () => this.pdf(d);
+          if (answered) return;
           $("#pdf-quiz", view).onsubmit = async (ev) => {
             ev.preventDefault();
             const form = ev.target,
@@ -261,14 +359,15 @@ ST.pages = ST.pages || {};
                 .querySelectorAll("input")
                 .forEach((el) => (el.disabled = true));
               submit.hidden = true;
-              feedback.innerHTML = `<h3>${result.correct ? "Correct!" : answer.confidence >= 80 ? "Possible blind spot" : "Review this answer"}</h3>
-                <p><b>${esc(result.solution)}</b> · ${esc(result.feedback)}</p><small>Confirming memory…</small>`;
+              feedback.innerHTML = verdict(result.correct, answer.confidence, result.solution, result.feedback, "Confirming memory…");
+              loadLessons();
               feedback.scrollIntoView({ block: "nearest" });
               const status = $("small", feedback);
               for (let i = 0; i < 110 && view.open; i++) {
                 const a = await ST.api.attempt(result.id);
                 if (a.state === "searchable") {
                   status.textContent = "Saved to Cognee · " + result.id;
+                  loadLessons();
                   return;
                 }
                 if (a.state === "failed") break;
@@ -285,12 +384,12 @@ ST.pages = ST.pages || {};
               }
             }
           };
-        } catch (err) {
-          btn.disabled = false;
-          btn.textContent = "Try again";
-          ui.toast(err.message, "bad");
-        }
-      };
+    },
+    openLesson(id) {
+      const l = (lessons || []).find((x) => x.id === id);
+      const d = l && S().boot.documents.find((x) => x.id === l.document);
+      if (l && d) this.showLesson(d, l);
+      else ui.toast("Lesson unavailable. Reload the page.", "bad");
     },
     async openDoc(id, section) {
       const d = S().boot.documents.find((x) => x.id === id);

@@ -403,6 +403,41 @@ async def pdf_lesson(subject: str, key: str):
     return dict(id=lesson_id, **lesson.model_dump(exclude={"correct", "feedback"}))
 
 
+@api.get("/subjects/{subject}/lessons")
+def pdf_lessons(subject: str):
+    """List generated PDF lessons; reveal the answer key only after an answer."""
+    check(subject)
+    rows = db.sql(
+        """SELECT l.id, l.document, l.content, l.response, e.title source,
+         a.state memory FROM pdf_lessons l
+         JOIN entries e ON e.id = l.document AND e.subject = ? AND e.kind = 'pdf'
+         LEFT JOIN entries a ON a.id = 'att-' || l.id
+         ORDER BY l.rowid DESC""",
+        subject,
+    )
+    out = []
+    for r in rows:
+        lesson = pdf_study.Lesson.model_validate_json(r["content"])
+        item = dict(
+            id=r["id"],
+            document=r["document"],
+            source=r["source"],
+            **lesson.model_dump(exclude={"correct", "feedback"}),
+        )
+        if r["response"]:
+            answer = json.loads(r["response"])
+            item.update(
+                answer=answer,
+                correct=answer["option"] == lesson.correct,
+                solution=lesson.choices[lesson.correct],
+                feedback=lesson.feedback,
+                attempt="att-" + r["id"],
+                memory="searchable" if r["memory"] == "ready" else r["memory"],
+            )
+        out.append(item)
+    return out
+
+
 class PdfAnswer(BaseModel):
     option: int = Field(ge=0, le=3, strict=True)
     confidence: int = Field(ge=0, le=100, strict=True)

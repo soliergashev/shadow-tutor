@@ -210,10 +210,21 @@ class Tests(unittest.TestCase):
                 quiz = self.client.post(base + "/lesson").json()
             self.assertNotIn("correct", quiz)
             self.assertNotIn("feedback", quiz)
+            listed = self.client.get("/api/subjects/python/lessons").json()
+            self.assertEqual([x["id"] for x in listed], [quiz["id"]])
+            self.assertEqual(listed[0]["source"], "water.pdf")
+            for hidden in ("correct", "feedback", "solution", "answer"):
+                self.assertNotIn(hidden, listed[0])
+            self.assertEqual(self.client.get("/api/subjects/cloud/lessons").json(), [])
             endpoint = base + "/lesson/" + quiz["id"] + "/answer"
             body = dict(option=0, confidence=90)
             a = self.client.post(endpoint, json=body).json()
             self.assertTrue(a["correct"])
+            done = self.client.get("/api/subjects/python/lessons").json()[0]
+            self.assertEqual(done["answer"], body)
+            self.assertTrue(done["correct"])
+            self.assertEqual(done["solution"], "Condensation")
+            self.assertEqual(done["attempt"], "att-" + quiz["id"])
             self.assertEqual(
                 a["id"], self.client.post(endpoint, json=body).json()["id"]
             )
