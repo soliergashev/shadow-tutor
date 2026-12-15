@@ -1,0 +1,96 @@
+import os, tempfile, unittest, uuid, asyncio
+from unittest.mock import patch, AsyncMock
+from pathlib import Path
+
+tmp = tempfile.TemporaryDirectory()
+os.environ.update(TUTOR_DATA=tmp.name, DEMO_PASSWORD=uuid.uuid4().hex)
+from fastapi.testclient import TestClient
+import main, agent, worker, memory, library
+from assessment import stats
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(
+            main.app, headers={"X-Password": os.environ["DEMO_PASSWORD"]}
+        )
+
+    def test_auth_limits_and_subjects(self):
+        c = self.client
+        self.assertEqual(TestClient(main.app).get("/api/subjects").status_code, 401)
+        path = "/api/subjects/python/documents"
+        self.assertEqual(
+            c.post(path, json=dict(title="x.pdf", text="x")).status_code, 415
+        )
+        self.assertEqual(
+            c.post(path, json=dict(title="x.txt", text="x" * 20000)).status_code, 413
+        )
+        with patch.object(worker, "execute", side_effect=RuntimeError):
+            body = dict(title="x.md", text="<script>1</script>")
+            one = c.post(path, json=body).json()
+            two = c.post(path, json=body).json()
+            self.assertEqual(one, two)
+            doc = c.get(path).json()[0]
+            self.assertEqual(doc["state"], "failed")
+            self.assertEqual(doc["text"], body["text"])
+            self.assertEqual(c.get("/api/subjects/cloud/documents").json(), [])
+            self.assertEqual(c.post("/api/subjects/python/review").status_code, 404)
+
+    def test_duplicate_retry(self):
+        c = self.client
+        path = "/api/questions/images0/attempts"
+        body = dict(
+            option=0,
+            submission_id=str(uuid.uuid4()),
+            confidence=80,
+            session=str(uuid.uuid4()),
+        )
+        with patch.object(worker, "execute", side_effect=RuntimeError):
+            a = c.post(path, json=body).json()
+            self.assertEqual(a, c.post(path, json=body).json())
+            self.assertEqual(c.post(path, json=dict(body, option=1)).status_code, 409)
+            self.assertEqual(
+                c.post(path, json=dict(body, confidence=101)).status_code, 422
+            )
+            self.assertEqual(
+                c.get("/api/attempts/" + a["id"]).json()["state"], "failed"
+            )
+            self.assertEqual(
+                c.post("/api/attempts/" + a["id"] + "/retry").json()["id"], a["id"]
+            )
+
+    def test_stats(self):
+        def event(q="images1", s=1, right=True):
+            return dict(question_id=q, session=s, confidence=90, correct=right)
+
+        self.assertEqual(stats([])["state"], "Unassessed")
+        miss = event(right=False)
+        self.assertEqual(stats([miss])["state"], "Possible blind spot")
+        self.assertEqual(stats([miss, event()])["state"], "Improving")
+        self.assertNotEqual(stats([event(), event("images2")])["state"], "Mastered")
+        self.assertNotEqual(stats([event(), event(s=2)])["state"], "Mastered")
+        self.assertEqual(stats([event(), event("images2", 2)])["state"], "Mastered")
+        self.assertEqual(stats([event()] * 3 + [miss] * 3)["gap"], 50)
+
+    def test_isolation(self):
+        from types import SimpleNamespace
+
+        hit = SimpleNamespace(
+            dataset_name="alex_python_materials", text='Study record {"id":"bad"}'
+        )
+        with patch.object(memory.cognee, "recall", AsyncMock(return_value=[hit])):
+            self.assertFalse(asyncio.run(memory.recall("cloud", "materials", "test")))
+
+    def test_outage(self):
+        with patch.object(worker, "execute", side_effect=RuntimeError), patch.object(
+            agent, "choose"
+        ) as model:
+            self.assertEqual(
+                self.client.post("/api/subjects/cloud/review").status_code, 503
+            )
+            model.assert_not_called()
+
+    def test_prerequisite(self):
+        miss = dict(concept="volumes", question_id="volumes1", correct=False)
+        action, options, _ = agent.candidates([miss, miss], None)
+        self.assertEqual(options, ["containers0"])

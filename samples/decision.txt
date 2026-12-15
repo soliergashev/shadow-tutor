@@ -1,0 +1,3 @@
+A fresh process recalled both note IDs and all three warm-ups. Running a second verifier before the first exited exposed a Ladybug database lock.
+
+We added an exclusive store lock and one worker for Cognee. The overlapping owner was rejected early. A sequential offline verifier recovered both Docker sections and all three warm-ups.

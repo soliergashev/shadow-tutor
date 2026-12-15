@@ -5,6 +5,8 @@ import library as db
 import cognee
 from cognee import SearchType
 
+CHECKPOINT = "01M9XMV57F2XJV43FVSX4R6T6P"
+
 
 def records(row):
     body = db.read(row)
@@ -14,10 +16,17 @@ def records(row):
         return list(map(json.loads, body.splitlines()))
     if row["id"] == "notes":
         return [dict(id=s[:6], text=s) for s in body.split("## ")[1:]]
+    if row["kind"] == "material" and len(body) > 400:
+        return [
+            dict(id=f"{row['id']}-{i}", text=body[i : i + 400])
+            for i in range(0, len(body), 400)
+        ]
     return [dict(id=row["id"], text=body)]
 
 
 def dataset(subject, kind):
+    if subject == "development":
+        return "shadow_tutor_development"
     return f"alex_{subject}_{kind}"
 
 
@@ -84,6 +93,16 @@ async def cli(command):
             db.save(key, "cloud", kind, title, Path("samples/cloud", title).read_text())
             await index(key)
             print("READY", key)
+    elif command == "decision":
+        db.save(
+            CHECKPOINT,
+            "development",
+            "decision",
+            "decision.txt",
+            Path("samples/decision.txt").read_text(),
+        )
+        await index(CHECKPOINT)
+        print("READY", CHECKPOINT)
     elif command == "verify":
         notes = await recall(
             "cloud", "materials", "Which section explains image reuse?"

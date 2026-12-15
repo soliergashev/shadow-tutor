@@ -1,0 +1,271 @@
+import asyncio, json, os, secrets, uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from fastapi import (
+    FastAPI,
+    Depends,
+    HTTPException,
+    Header,
+    BackgroundTasks,
+    APIRouter,
+    Request,
+)
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+import agent, worker, library as db
+from assessment import BANK, LESSONS, graph
+
+SUBJECTS = {
+    "cloud": "Cloud Computing",
+    "python": "Python Essentials",
+    "english": "Everyday English",
+    "ml": "Machine Learning",
+}
+
+
+@asynccontextmanager
+async def lifespan(app):
+    owner = worker.startup()
+    try:
+        yield
+    finally:
+        owner.close()
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory="static"))
+
+
+@app.middleware("http")
+async def limit(request: Request, call_next):
+    if request.method == "POST":
+        size = request.headers.get("content-length", "")
+        if (
+            not size.isdigit()
+            or int(size) > 16384
+            or "transfer-encoding" in request.headers
+        ):
+            return JSONResponse({"detail": "Request too large"}, 413)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
+    )
+    return response
+
+
+@app.get("/")
+def home():
+    return FileResponse("static/index.html")
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+def auth(x_password: str = Header(default="")):
+    password = os.getenv("DEMO_PASSWORD")
+    if not password or not secrets.compare_digest(
+        password.encode(), x_password.encode()
+    ):
+        raise HTTPException(401, "Check demo password")
+
+
+api = APIRouter(prefix="/api", dependencies=[Depends(auth)])
+
+
+def check(subject, live=False):
+    if subject not in SUBJECTS or live and subject != "cloud":
+        raise HTTPException(404, "Lesson unavailable for this subject")
+
+
+@api.get("/subjects")
+def subjects():
+    return [
+        dict(
+            id=k,
+            title=v,
+            example=k != "cloud",
+            **db.sql(
+                "SELECT count(*) documents FROM entries WHERE kind!='event' AND subject=?",
+                k,
+            )[0],
+            completed=db.sql(
+                "SELECT count(distinct json_extract(payload,'$.concept')) n FROM entries WHERE subject=? AND kind='event' AND json_extract(payload,'$.correct')=1",
+                k,
+            )[0]["n"]
+        )
+        for k, v in SUBJECTS.items()
+    ]
+
+
+class Document(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    text: str = Field(min_length=1, max_length=1500)
+
+
+def status(row):
+    return dict(
+        id=row["id"],
+        state=(
+            "searchable"
+            if row["kind"] == "event" and row["state"] == "ready"
+            else row["state"]
+        ),
+    )
+
+
+def queue(row, tasks):
+    if row["state"] != "ready":
+        db.state(row["id"], "pending")
+        row["state"] = "pending"
+        tasks.add_task(worker.write, row["id"])
+    return status(row)
+
+
+@api.post("/subjects/{subject}/documents")
+def add(subject: str, doc: Document, tasks: BackgroundTasks):
+    check(subject)
+    if (
+        not doc.title.lower().endswith((".txt", ".md"))
+        or not doc.text.strip()
+        or "\0" in doc.text
+    ):
+        raise HTTPException(415, "Use plain text or Markdown")
+    row = db.save(str(uuid.uuid4()), subject, "material", doc.title, doc.text)
+    return queue(row, tasks)
+
+
+@api.get("/subjects/{subject}/documents")
+def documents(subject: str):
+    check(subject)
+    return [
+        dict(
+            **status(r),
+            title=r["title"],
+            text=db.read(r),
+            sections=["IMG-01", "VOL-01"] if r["id"] == "notes" else [r["id"]]
+        )
+        for r in db.sql(
+            "SELECT * FROM entries WHERE subject=? AND kind!='event'", subject
+        )
+    ]
+
+
+@api.get("/subjects/{subject}/lessons/{key}")
+def lesson(subject: str, key: str):
+    check(subject, True)
+    if key not in LESSONS:
+        raise HTTPException(404)
+    name, section, body, example, hint = LESSONS[key]
+    return dict(
+        name=name,
+        section=section,
+        body=body,
+        example=example,
+        hint=hint,
+        outline={k: v[0] for k, v in LESSONS.items()},
+    )
+
+
+async def personalize(coro):
+    try:
+        return await asyncio.wait_for(coro, 45)
+    except Exception as exc:
+        print("Personalization failed", type(exc).__name__)
+        raise HTTPException(
+            503, "Personalized review unavailable. Check Cognee and retry."
+        )
+
+
+@api.post("/subjects/{subject}/review")
+async def review(subject: str, focus: str | None = None):
+    check(subject, True)
+    if focus and focus not in LESSONS:
+        raise HTTPException(404)
+    return await personalize(agent.review(focus))
+
+
+@api.get("/subjects/{subject}/graph")
+async def network(subject: str):
+    check(subject)
+    if subject != "cloud":
+        return dict(nodes=[], authored=[])
+    events, _ = await personalize(agent.evidence([]))
+    return graph(events)
+
+
+class Submission(BaseModel):
+    submission_id: uuid.UUID
+    session: uuid.UUID
+    option: int = Field(ge=0, le=1, strict=True)
+    confidence: int = Field(ge=0, le=100, strict=True)
+
+
+@api.post("/questions/{question}/attempts")
+def grade(question: str, sub: Submission, tasks: BackgroundTasks):
+    if question not in BANK:
+        raise HTTPException(404)
+    key = "att-" + str(sub.submission_id)
+    concept = question[:-1]
+    prompt, choices, correct = BANK[question]
+    event = dict(
+        id=key,
+        learner="Alex",
+        subject="cloud",
+        concept=concept,
+        question_id=question,
+        question=prompt,
+        answer=choices[sub.option],
+        confidence=sub.confidence,
+        session=str(sub.session),
+        source=LESSONS[concept][1],
+        correct=sub.option == correct,
+        date=datetime.now(timezone.utc).isoformat(),
+    )
+    row = db.save(key, "cloud", "event", question, json.dumps(event))
+    stored = json.loads(row["payload"])
+    if any(stored[k] != v for k, v in event.items() if k != "date"):
+        raise HTTPException(409, "Submission ID already used")
+    return dict(
+        **queue(row, tasks), correct=stored["correct"], feedback=LESSONS[concept][2]
+    )
+
+
+def attempt(key):
+    row = db.get(key)
+    if not row or row["kind"] != "event":
+        raise HTTPException(404)
+    return row
+
+
+@api.get("/attempts/{key}")
+def progress(key: str):
+    return status(attempt(key))
+
+
+@api.post("/attempts/{key}/retry")
+def retry(key: str, tasks: BackgroundTasks):
+    return queue(attempt(key), tasks)
+
+
+@api.get("/decision")
+async def decision():
+    import memory
+
+    evidence = await personalize(
+        worker.execute(
+            memory.recall,
+            "development",
+            "materials",
+            "How was the database lock resolved?",
+        )
+    )
+    if memory.CHECKPOINT not in evidence:
+        raise HTTPException(503, "Development memory unavailable")
+    return evidence[memory.CHECKPOINT]
+
+
+app.include_router(api)
