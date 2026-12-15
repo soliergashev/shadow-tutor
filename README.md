@@ -9,6 +9,16 @@ Alex can finish a lesson feeling certain and still confuse a Docker image with a
 
 **[http://178.105.45.158:8090](http://178.105.45.158:8090)** · sign in with the demo password, which is shared with judges privately (it is not in this repository). The learner "Alex" and all study data are synthetic. Plain HTTP, for hackathon judging only.
 
+## Cognee success check: load, quit, ask again
+
+The hackathon's success check is: load two sample files, quit, rerun only the ask step, and get an answer grounded in that data. Shadow Tutor meets it:
+
+1. **Load:** `python memory.py seed` stores `samples/cloud/notes.md` in `alex_cloud_materials` and `samples/cloud/attempts.jsonl` in `alex_cloud_attempts`, then exits.
+2. **Ask in a new process:** `python memory.py verify` reads no source files and ingests nothing. It recalls from Cognee only and prints `VERIFIED ['IMG-01', 'VOL-01'] ['att-2026-12-11-002', 'att-2026-12-10-001', 'att-2026-12-12-003']`.
+3. **Restart the app:** the server never seeds at startup. After `docker compose up -d --force-recreate tutor` on the live server (2026-12-15, 15:34 PT), the next recommendation was `containers2` (Targeted practice), citing attempt `att-38fd3948-6a06-427d-826f-44908d6d0f5a` (a wrong answer at 90% confidence made before the restart) and notes section `IMG-01`, built from 6 attempts recalled from Cognee.
+
+With recall disabled (`DISABLE_RECALL=1`), personalized review returns 503 instead of a canned answer, so the result depends on Cognee memory.
+
 ## Run locally
 
 Use Python 3.12 on macOS or Linux. The first seed needs internet access for the local embedding model and an Anthropic account with credit for Claude. Use synthetic data only. Cognee sends study content to Claude during graph extraction. Set a long random ASCII demo password and the API key in a private environment file.
