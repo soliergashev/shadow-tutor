@@ -1,0 +1,21 @@
+why we're not copying shadow-tutor/.env into this shadow-tutor-app/ folder?
+
+---
+
+pls copy it
+
+---
+
+how can i check the cognee files in our deployed app? i uploaded 1 pdf file
+
+---
+
+how cognee works actually? does it store all files and data inside project?
+
+---
+
+one thing i noticed in our app, we can add new subject with some files, but after that it is unclear. It has generate lesson button, once lesson is generated, i cannot see the lessons anywhere easily. Is it logical, what do you think? should we add some kind of tab to see all lessons?
+
+---
+
+can you implement this feature yourself? codex limit almost finished
