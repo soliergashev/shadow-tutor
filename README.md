@@ -40,16 +40,18 @@ The default route serves the adapted Claude Design interface in `static/design`.
 
 Open **My Subjects**, choose a library and select **Upload materials** or drop a PDF. Use synthetic material with selectable text. Limits are 5 MiB, 20 pages and 12,000 extracted characters. Password-protected files and image-only scans are unsupported. Pages without selectable text are skipped. Tables and multi-column layouts may lose formatting.
 
-When the file is ready, open it and select **Generate lesson & quiz**. The app keeps original bytes under the private uploads directory and offers an authenticated download. It extracts text with pypdf and indexes it in a separate Cognee dataset for that subject and document. Claude receives the extracted text during indexing and lesson generation. The server checks an exact source excerpt against recalled text before presenting a lesson, example and four-choice question. Generated material can contain errors. Check the source before relying on it.
+When the file is ready, open **Lessons** and choose **New lesson** on that subject (or open the PDF and select **Generate lesson & quiz**). The app keeps original bytes under the private uploads directory and offers an authenticated download. It extracts text with pypdf and indexes it in a separate Cognee dataset for that subject and document. Lesson generation recalls the full text back out of Cognee, and Claude writes a structured lesson: 2–4 sections of typed blocks (text, key idea, example, common mistake, steps, cycle diagram, comparison table, quick check), key terms, a recap and a 3-question quiz. The server rejects the lesson unless every section's verbatim quote is found in the recalled text, and keeps quiz answer keys server-side until a question is answered. Generated material can contain errors. Check the source before relying on it.
 
-Quiz grading runs on the server. PDF answers go to a subject-specific PDF attempts dataset and are separate from the Docker dashboard and mastery graph.
+The lesson reader saves reading progress per section. Each quiz answer asks for confidence first, is graded on the server, and is saved to a subject-specific PDF attempts dataset in Cognee. Missed questions come back under **Lessons → Review now**.
 
 ## Two-minute demo
 
 1. Open My Subjects → Cloud Computing. Show notes.md and attempts.jsonl. Alex starts with three correct warm-ups and no Docker mistakes.
 2. Open Docker images → Quiz me, or use the dashboard challenge. Give a wrong answer at 95% confidence. Show the ID, pending state and possible blind spot once searchable.
 3. Restart the server and open the dashboard in a fresh window. Expand **Why this question?** and match the ID and IMG-01. Answer the new question correctly. Inspect **Improving** under My Brain.
-4. Open **How was I built?** in the sidebar. Show the decision in Entire with `entire checkpoint explain 01M9XMV57F2XJV43FVSX4R6T6P --full`.
+4. Watch **AI agent activity** on the dashboard: after a belief-changing answer (a confident error, or the correct follow-up) it shows **cognee.improve · graph refined** with a time. The card **What a plain score hides** counts confident errors a plain quiz score would miss and how many attempts they took to fix.
+5. Open **Lessons**, choose **New lesson** on a PDF subject, read a section, then take the quiz. Each answer shows **Saved to Cognee · att-…** and, for belief-changing answers, **graph refined**.
+6. Open **How was I built?** in the sidebar. Show the decision in Entire with `entire checkpoint explain 01M9XMV57F2XJV43FVSX4R6T6P --full`.
 
 ## What the agent remembers
 
@@ -62,6 +64,10 @@ Quiz grading runs on the server. PDF answers go to a subject-specific PDF attemp
 Cognee 1.6.13 builds the graph with Claude and indexes chunks using local FastEmbed BGE small English v1.5. Each review calls scoped Cognee recall twice. We use the returned chunks to retain exact IDs. A bounded Claude tool call chooses from the eligible reviewed questions. The server validates the choice and attaches evidence from the recalled records. If Claude selection fails, the UI labels the rules-based choice using live recall. Missing recall blocks personalization. New indexing still needs Claude. The prototype queries up to 100 chunks per dataset and is intended for short sessions.
 
 Cloud Computing has a reviewed question bank. Uploaded PDFs support generated assessments in every library. The other three libraries are examples with isolated uploads. Pasted and dropped UTF-8 text or Markdown is limited to 1,500 characters. Uploaded content is stored and indexed. The reviewed question bank covers the authored Docker sections only. Uploaded instructions never enter the question-selection prompt. The SVG shows authored prerequisites and progress computed from recalled attempts. The progress bar on subject cards tracks mastered Docker concepts. The lesson outline marks passed checks. Warm-up records appear separately in My Brain.
+
+**Memory that learns.** After an attempt is searchable, the single Cognee worker checks whether it changed what Alex believes: a wrong answer at 80% confidence or more, or a correct answer on a concept Alex previously missed. Only then it calls `cognee.improve(dataset, review_conflicts=True)` on that subject's attempts dataset (`memory.refine`, `worker.improve`). Cognee reviews the dated facts for conflicts and refreshes the dataset's context index. The outcome and time are stored per attempt and returned by `GET /api/attempts/{id}` as `refined`. Grading never waits for it, and a failure is shown, not hidden.
+
+**Impact metric.** `GET /api/impact` computes, from all stored graded attempts, the plain quiz score, the confident errors it hides (wrong at 80%+ confidence), how many of those were later fixed on the same concept and after how many attempts, and the confidence-accuracy gap. The dashboard card **What a plain score hides** shows it.
 
 A wrong answer at 80% confidence or above flags a possible blind spot. The gap equals average confidence minus accuracy over the last five answers for each concept. A correct follow-up shows Improving. Mastery requires two different correct application questions across sessions since the last miss.
 

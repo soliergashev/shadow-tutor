@@ -3,7 +3,7 @@
 import io
 import json
 import os
-import subprocess
+import subprocess  # nosec B404: runs only this file as a sandboxed PDF parser
 import sys
 from pathlib import Path
 
@@ -62,7 +62,9 @@ def parse(raw):
     if not raw.startswith(b"%PDF-"):
         raise HTTPException(415, "Select a valid PDF file.")
     try:
-        proc = subprocess.run(
+        # nosec B603: fixed argv (this interpreter, isolated mode, this file), no
+        # shell, empty env, CPU/memory rlimits and a timeout; PDF bytes go to stdin.
+        proc = subprocess.run(  # nosec B603
             [sys.executable, "-I", str(Path(__file__).resolve())],
             input=raw,
             stdout=subprocess.PIPE,
