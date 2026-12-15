@@ -1,0 +1,15 @@
+Read the following file carefully:
+
+/Users/soliergashev/Documents/shadow-tutor/SHADOW_TUTOR_START_HERE.md
+
+This is our hackathon implementation handoff. Read all the
+referenced documents and inspect the existing UI preview.
+
+Verify Entire tracking before making any code changes.
+
+Then start implementing Shadow Tutor inside our submission
+repository. Follow the roadmap, preserve our UI design,
+test each milestone and prioritize a working demo before
+the 4:30 PM Pacific deadline.
+
+Work autonomously as my senior full-stack engineer.
