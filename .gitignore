@@ -28,3 +28,7 @@ logs/
 /data/
 *.db-*
 /.codex/
+/shadow-tutor/
+/HACKATHON.md
+/SHADOW_TUTOR_START_HERE.md
+.ruff_cache/
