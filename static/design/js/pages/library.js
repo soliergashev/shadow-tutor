@@ -14,7 +14,7 @@ ST.pages = ST.pages || {};
       return ui.empty(
         "doc",
         "No materials yet",
-        "Upload or paste a short text note to index it in Cognee.",
+        "Upload a text PDF to generate a lesson and quiz, or paste a short note.",
         ui.button("Add a sample file", { act: "sample-upload", ico: "plus" }),
       );
     return `<ul class="docs">${ups
@@ -29,7 +29,7 @@ ST.pages = ST.pages || {};
         .sort((a, b) => !!b.uploaded - !!a.uploaded)
         .map(
           (d) =>
-            `<li><button type="button" class="doc" data-act="open-doc" data-id="${d.id}"><span class="doc-icon">${icon("doc", 20)}</span><span class="doc-text"><b>${esc(d.name)}</b><small>${esc(d.size)}</small></span><span class="doc-state">${icon(d.state === "ready" ? "check" : d.state === "failed" ? "alert" : "clock", 14)}${esc(d.state)}</span></button></li>`,
+            `<li><button type="button" class="doc" data-act="open-doc" data-id="${d.id}"><span class="doc-icon">${icon("doc", 20)}</span><span class="doc-text"><b>${esc(d.name)}</b><small>${esc(d.size)}</small></span><span class="doc-state">${icon(d.state === "ready" ? "check" : d.state === "failed" ? "alert" : "clock", 14)}${esc(d.state)}${d.pdf && d.state === "ready" ? "<small>Lesson &amp; quiz →</small>" : ""}</span></button></li>`,
         )
         .join("")}</ul>`;
   };
@@ -44,7 +44,7 @@ ST.pages = ST.pages || {};
       return ui.empty(
         "brain",
         "No concepts yet",
-        "This subject has a document library. Assessed lessons are available in Cloud Computing.",
+        "Open a ready PDF to study it. PDF quizzes are separate from the Docker graph.",
       );
     return `<div class="chips">${known.map((c) => `<button type="button" class="concept-chip" data-act="open-node" data-id="${c.id}" data-status="${c.status}">${icon(ST.STATUS[c.status].icon, 14)}<span>${esc(c.name)}</span><small>${ST.STATUS[c.status].label}</small></button>`).join("")}
       </div>${known.length && s.total > known.length ? `<p class="muted small">Showing the ${known.length} core concepts of ${s.total}.</p>` : ""}`;
@@ -57,7 +57,7 @@ ST.pages = ST.pages || {};
       return ui.empty(
         "list",
         "Your roadmap starts here",
-        "Use this subject to store study materials. Cloud Computing has interactive lessons.",
+        "Upload a text PDF, then open it to generate a lesson and quiz.",
       );
 
     return `<ol class="roadmap">${list
@@ -102,8 +102,8 @@ ST.pages = ST.pages || {};
     S().uploads.unshift(u);
     refresh();
     try {
-      if (!/\.(md|txt)$/i.test(name))
-        throw Error("Use a UTF-8 .md or .txt file.");
+      if (!/\.(md|txt|pdf)$/i.test(name))
+        throw Error("Choose a PDF, .md or .txt file.");
       await ST.api.addMaterial({ subject: u.subject, name }, file);
       S().uploads = S().uploads.filter((x) => x !== u);
       await ST.api.library(S().boot);
@@ -137,7 +137,7 @@ ST.pages = ST.pages || {};
       return `<div class="page"><section class="lib-head" id="lib-head">${head()}</section>
         <div class="lib-grid"><div class="lib-main">
           <section><h2 class="section-title">Materials</h2>
-            <div class="drop" id="drop"><input type="file" id="file" multiple accept=".md,.txt" class="sr" tabindex="-1" aria-label="Upload materials">${icon("upload", 22)}<p><b>Drop files here</b> or <button type="button" class="link" data-act="pick-file">choose from your computer</button></p><small>UTF-8 .md or .txt · 1,500 characters max. Synthetic notes only. Claude and Cognee process uploaded text.</small>
+            <div class="drop" id="drop"><input type="file" id="file" multiple accept=".pdf,.md,.txt" class="sr" tabindex="-1" aria-label="Upload materials">${icon("upload", 22)}<p><b>Drop files here</b> or <button type="button" class="link" data-act="pick-file">choose from your computer</button></p><small>Text PDF · 5 MB, 20 pages, 12,000 characters max. UTF-8 .md or .txt · 1,500 characters max. Synthetic notes only. Claude and Cognee process uploaded text.</small>
               <button type="button" class="link" data-act="sample-upload">Use a sample file</button></div>
             <div id="doc-list">${docList()}</div></section>
           <section><h2 class="section-title">Course concepts</h2><div id="concept-list">${conceptList()}</div></section></div>
@@ -185,8 +185,116 @@ ST.pages = ST.pages || {};
       });
     },
     upload,
+    async pdf(d) {
+      const dlg = ui.dialog({
+        kind: "drawer",
+        title: d.name,
+        sub: "PDF · " + d.state,
+        body: `<div class="file-text">${esc(d.raw)}</div>`,
+        foot: `<button class="btn secondary" id="download">Download original</button>
+        <button class="btn primary" id="study">${d.state === "failed" ? "Retry indexing" : d.state === "ready" ? "Generate lesson & quiz" : "Check status"}</button>`,
+      });
+      $("#download", dlg).onclick = async () => {
+        try {
+          await ST.api.download(d);
+        } catch {
+          ui.toast("Download unavailable", "bad");
+        }
+      };
+      $("#study", dlg).onclick = async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          if (d.state !== "ready") {
+            if (d.state === "failed") await ST.api.pdf(d, "/retry", {});
+            await ST.api.library(S().boot);
+            refresh();
+            watch();
+            if (dlg.open)
+              this.pdf(S().boot.documents.find((x) => x.id === d.id));
+            return;
+          }
+          btn.textContent = "Recalling PDF and teaching with Claude…";
+          const l = await ST.api.pdf(d, "/lesson", {});
+          if (!dlg.open) return;
+          const view = ui.dialog({
+            kind: "drawer",
+            title: l.title,
+            sub: "Claude · " + d.name,
+            body: `
+            <p>${esc(l.explanation)}</p>
+            <section class="doc-section"><h3>Example</h3><p>${esc(l.example)}</p></section>
+            <details><summary>Source from Cognee</summary><p>${esc(l.quote)}</p></details>
+            <form id="pdf-quiz" class="form"><h3 class="question">${esc(l.question)}</h3>
+            ${ui.options(
+              l.choices.map((text, i) => ({ id: String(i), text })),
+              { name: "pdf-option" },
+            )}
+            ${ui.confidence(50, "pdf-confidence")}
+            <button type="submit" class="btn primary">Check answer</button></form>
+            <div id="pdf-feedback" aria-live="polite"></div>`,
+            foot: '<button class="btn secondary" id="pdf-return">Back to PDF</button>',
+          });
+          $("#pdf-return", view).onclick = () => this.pdf(d);
+          $("#pdf-quiz", view).onsubmit = async (ev) => {
+            ev.preventDefault();
+            const form = ev.target,
+              feedback = $("#pdf-feedback", view);
+            const pick = $("input:checked", form);
+            if (!pick) {
+              feedback.textContent = "Choose an answer first.";
+              return;
+            }
+            const answer = {
+              option: +pick.value,
+              confidence: +$("#pdf-confidence", form).value,
+            };
+            const submit = $("button", form);
+            submit.disabled = true;
+            try {
+              const result = await ST.api.pdf(
+                d,
+                "/lesson/" + l.id + "/answer",
+                answer,
+              );
+              form
+                .querySelectorAll("input")
+                .forEach((el) => (el.disabled = true));
+              submit.hidden = true;
+              feedback.innerHTML = `<h3>${result.correct ? "Correct!" : answer.confidence >= 80 ? "Possible blind spot" : "Review this answer"}</h3>
+                <p><b>${esc(result.solution)}</b> · ${esc(result.feedback)}</p><small>Confirming memory…</small>`;
+              feedback.scrollIntoView({ block: "nearest" });
+              const status = $("small", feedback);
+              for (let i = 0; i < 110 && view.open; i++) {
+                const a = await ST.api.attempt(result.id);
+                if (a.state === "searchable") {
+                  status.textContent = "Saved to Cognee · " + result.id;
+                  return;
+                }
+                if (a.state === "failed") break;
+                await ST.sleep(1000);
+              }
+              status.textContent = "Graded · Memory confirmation unavailable";
+            } catch (err) {
+              if (submit.hidden)
+                $("small", feedback).textContent =
+                  "Memory confirmation unavailable";
+              else {
+                feedback.textContent = err.message;
+                submit.disabled = false;
+              }
+            }
+          };
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "Try again";
+          ui.toast(err.message, "bad");
+        }
+      };
+    },
     async openDoc(id, section) {
       const d = S().boot.documents.find((x) => x.id === id);
+      if (d.pdf) return this.pdf(d);
       if (!section) {
         ui.dialog({
           kind: "drawer",

@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 import agent
 import library as db
 import worker
+import pdf_study
 from assessment import BANK, LESSONS, graph
 
 SUBJECTS = {
@@ -51,7 +52,8 @@ async def limit(request: Request, call_next):
         size = request.headers.get("content-length", "")
         if (
             not size.isdigit()
-            or int(size) > 16384
+            or int(size)
+            > (pdf_study.MAX_BYTES if request.url.path.endswith("/pdf") else 16384)
             or "transfer-encoding" in request.headers
         ):
             return JSONResponse({"detail": "Request too large"}, 413)
@@ -189,6 +191,8 @@ def documents(subject: str):
         dict(
             **status(r),
             title=r["title"],
+            pdf=r["kind"] == "pdf",
+            size=(db.FILES / r["digest"]).stat().st_size,
             text=db.read(r),
             sections=["IMG-01", "VOL-01"] if r["id"] == "notes" else [r["id"]]
         )
@@ -329,6 +333,120 @@ async def tutor(body: TutorQuestion):
         raise HTTPException(404)
     return await personalize(
         agent.tutor(body.concept, body.question, [m[:700] for m in body.previous])
+    )
+
+
+def pdf_row(subject, key):
+    check(subject)
+    row = db.get(key)
+    if not row or row["subject"] != subject or row["kind"] != "pdf":
+        raise HTTPException(404, "PDF unavailable")
+    return row
+
+
+@api.post("/subjects/{subject}/pdf")
+async def upload_pdf(
+    subject: str, title: str, request: Request, tasks: BackgroundTasks
+):
+    check(subject)
+    if (
+        not title.lower().endswith(".pdf")
+        or len(title) > 100
+        or request.headers.get("content-type") != "application/pdf"
+    ):
+        raise HTTPException(415, "Select a PDF with a short filename.")
+    raw = await request.body()
+    text = await asyncio.to_thread(pdf_study.parse, raw)
+    row = await asyncio.to_thread(
+        db.save, str(uuid.uuid4()), subject, "pdf", title, text, raw
+    )
+    return queue(row, tasks)
+
+
+@api.get("/subjects/{subject}/pdf/{key}")
+def original(subject: str, key: str):
+    row = pdf_row(subject, key)
+    return FileResponse(
+        db.FILES / row["digest"],
+        media_type="application/pdf",
+        filename=row["title"],
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+
+@api.post("/subjects/{subject}/pdf/{key}/retry")
+def retry_pdf(subject: str, key: str, tasks: BackgroundTasks):
+    return queue(pdf_row(subject, key), tasks)
+
+
+@api.post("/subjects/{subject}/pdf/{key}/lesson")
+async def pdf_lesson(subject: str, key: str):
+    row = await asyncio.to_thread(pdf_row, subject, key)
+    if row["state"] != "ready":
+        raise HTTPException(409, "Wait for indexing to finish.")
+    try:
+        lesson = await asyncio.wait_for(pdf_study.generate(row), 55)
+    except Exception as exc:
+        print("PDF lesson unavailable", type(exc).__name__)
+        raise HTTPException(
+            503,
+            "Could not verify a lesson from this PDF. Check Cognee and Claude, then retry.",
+        )
+    lesson_id = str(uuid.uuid4())
+    await asyncio.to_thread(
+        db.sql,
+        "INSERT INTO pdf_lessons VALUES(?,?,?,NULL)",
+        lesson_id,
+        key,
+        lesson.model_dump_json(),
+    )
+    return dict(id=lesson_id, **lesson.model_dump(exclude={"correct", "feedback"}))
+
+
+class PdfAnswer(BaseModel):
+    option: int = Field(ge=0, le=3, strict=True)
+    confidence: int = Field(ge=0, le=100, strict=True)
+
+
+@api.post("/subjects/{subject}/pdf/{key}/lesson/{lesson_id}/answer")
+def pdf_answer(
+    subject: str, key: str, lesson_id: str, answer: PdfAnswer, tasks: BackgroundTasks
+):
+    pdf_row(subject, key)
+    result = db.sql(
+        "UPDATE pdf_lessons SET response=coalesce(response,?) WHERE document=? AND id=? RETURNING content,response",
+        answer.model_dump_json(),
+        key,
+        lesson_id,
+    )
+    if not result:
+        raise HTTPException(404)
+    entry = result[0]
+    if json.loads(entry["response"]) != answer.model_dump():
+        raise HTTPException(
+            409, "Already answered. Generate another lesson for a new quiz."
+        )
+    lesson = pdf_study.Lesson.model_validate_json(entry["content"])
+    correct = answer.option == lesson.correct
+    event = dict(
+        id="att-" + lesson_id,
+        learner="Alex",
+        subject=subject,
+        concept="pdf-" + key,
+        source=key,
+        question_id=lesson_id,
+        question=lesson.question,
+        answer=lesson.choices[answer.option],
+        correct=correct,
+        confidence=answer.confidence,
+        date=datetime.now(timezone.utc).isoformat(),
+    )
+    row = db.save(event["id"], subject, "event", lesson_id, json.dumps(event))
+    return dict(
+        **queue(row, tasks),
+        correct=correct,
+        solution=lesson.choices[lesson.correct],
+        feedback=lesson.feedback
     )
 
 

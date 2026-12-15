@@ -36,6 +36,14 @@ The default route serves the adapted Claude Design interface in `static/design`.
 - **My Brain** shows authored links, recalled attempts, confidence gaps and practice actions. Learning History opens the attempt drawer. Use Settings to sign out.
 - **Fresh session** starts a new assessment session and runs recall again. It preserves stored attempts. For repeatable independent rehearsals, seed a separate TUTOR_DATA directory.
 
+## Study a PDF
+
+Open **My Subjects**, choose a library and select **Upload materials** or drop a PDF. Use synthetic material with selectable text. Limits are 5 MiB, 20 pages and 12,000 extracted characters. Password-protected files and image-only scans are unsupported. Pages without selectable text are skipped. Tables and multi-column layouts may lose formatting.
+
+When the file is ready, open it and select **Generate lesson & quiz**. The app keeps original bytes under the private uploads directory and offers an authenticated download. It extracts text with pypdf and indexes it in a separate Cognee dataset for that subject and document. Claude receives the extracted text during indexing and lesson generation. The server checks an exact source excerpt against recalled text before presenting a lesson, example and four-choice question. Generated material can contain errors. Check the source before relying on it.
+
+Quiz grading runs on the server. PDF answers go to a subject-specific PDF attempts dataset and are separate from the Docker dashboard and mastery graph.
+
 ## Two-minute demo
 
 1. Open My Subjects → Cloud Computing. Show notes.md and attempts.jsonl. Alex starts with three correct warm-ups and no Docker mistakes.
@@ -53,7 +61,7 @@ The default route serves the adapted Claude Design interface in `static/design`.
 
 Cognee 1.6.13 builds the graph with Claude and indexes chunks using local FastEmbed BGE small English v1.5. Each review calls scoped Cognee recall twice. We use the returned chunks to retain exact IDs. A bounded Claude tool call chooses from the eligible reviewed questions. The server validates the choice and attaches evidence from the recalled records. If Claude selection fails, the UI labels the rules-based choice using live recall. Missing recall blocks personalization. New indexing still needs Claude. The prototype queries up to 100 chunks per dataset and is intended for short sessions.
 
-Only Cloud Computing has assessments. The other three libraries are examples with isolated uploads. Pasted and dropped UTF-8 text or Markdown is limited to 1,500 characters. Uploaded content is stored and indexed. The question bank covers the authored Docker sections only. Uploaded instructions never enter the question-selection prompt. The SVG shows authored prerequisites and progress computed from recalled attempts. The progress bar on subject cards tracks mastered Docker concepts. The lesson outline marks passed checks. Warm-up records appear separately in My Brain.
+Cloud Computing has a reviewed question bank. Uploaded PDFs support generated assessments in every library. The other three libraries are examples with isolated uploads. Pasted and dropped UTF-8 text or Markdown is limited to 1,500 characters. Uploaded content is stored and indexed. The reviewed question bank covers the authored Docker sections only. Uploaded instructions never enter the question-selection prompt. The SVG shows authored prerequisites and progress computed from recalled attempts. The progress bar on subject cards tracks mastered Docker concepts. The lesson outline marks passed checks. Warm-up records appear separately in My Brain.
 
 A wrong answer at 80% confidence or above flags a possible blind spot. The gap equals average confidence minus accuracy over the last five answers for each concept. A correct follow-up shows Improving. Mastery requires two different correct application questions across sessions since the last miss.
 

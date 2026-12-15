@@ -146,3 +146,77 @@ class Tests(unittest.TestCase):
             self.client.post("/api/questions/images0/attempts", json=body).status_code,
             422,
         )
+
+    def test_pdf_rejections(self):
+        from tests.pdf_sample import sample
+
+        path = "/api/subjects/python/pdf?title=notes.pdf"
+        headers = {"Content-Type": "application/pdf"}
+        self.assertEqual(
+            TestClient(main.app)
+            .post(path, headers=headers, content=sample())
+            .status_code,
+            401,
+        )
+        for data, status in [
+            (b"plain", 415),
+            (b"%PDF-not valid", 422),
+            (sample(False), 422),
+            (sample(encrypted=True), 422),
+            (b"x" * 5242881, 413),
+        ]:
+            self.assertEqual(
+                self.client.post(path, content=data, headers=headers).status_code,
+                status,
+            )
+
+    def test_private_pdf_and_grading(self):
+        from tests.pdf_sample import sample
+        import pdf_study
+
+        path = "/api/subjects/python/pdf"
+        raw = sample()
+        with patch.object(worker, "write", AsyncMock()):
+
+            def upload():
+                return self.client.post(
+                    path + "?title=water.pdf",
+                    content=raw,
+                    headers={"content-type": "application/pdf"},
+                ).json()
+
+            doc = upload()
+            self.assertEqual(doc["id"], upload()["id"])
+            base = path + "/" + doc["id"]
+            self.assertEqual(self.client.get(base).content, raw)
+            self.assertEqual(
+                self.client.get(base.replace("python", "cloud")).status_code, 404
+            )
+            self.assertEqual(self.client.post(base + "/lesson").status_code, 409)
+            main.db.state(doc["id"], "ready")
+            with patch.object(worker, "execute", AsyncMock(return_value={})):
+                self.assertEqual(self.client.post(base + "/lesson").status_code, 503)
+            lesson = pdf_study.Lesson(
+                title="Water",
+                explanation="Test",
+                example="Cloud",
+                quote="Water cycle notes",
+                question="What forms clouds?",
+                choices=["Condensation", "Wind", "Foam", "Rocks"],
+                correct=0,
+                feedback="Droplets form clouds.",
+            )
+            with patch.object(pdf_study, "generate", AsyncMock(return_value=lesson)):
+                quiz = self.client.post(base + "/lesson").json()
+            self.assertNotIn("correct", quiz)
+            self.assertNotIn("feedback", quiz)
+            endpoint = base + "/lesson/" + quiz["id"] + "/answer"
+            body = dict(option=0, confidence=90)
+            a = self.client.post(endpoint, json=body).json()
+            self.assertTrue(a["correct"])
+            self.assertEqual(
+                a["id"], self.client.post(endpoint, json=body).json()["id"]
+            )
+            self.assertEqual(
+                self.client.post(endpoint, json=dict(body, option=1)).status_code, 409
+            )

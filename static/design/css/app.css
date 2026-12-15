@@ -210,3 +210,9 @@ body:not(.locked) .signin{display:none}
 .memory dd,.ref small,.doc-text,.attempt-text,.guide{overflow-wrap:anywhere}
 .doc-section p {white-space:pre-wrap}
 body.locked{display:block}
+#pdf-quiz { margin-top: 24px; }
+#pdf-quiz .options { grid-template-columns: 1fr; }
+#pdf-feedback { overflow-wrap: anywhere; }
+#pdf-feedback h3, #pdf-feedback small { display:block; margin: 16px 0 6px; }
+.dlg:has(#pdf-quiz) summary { color: var(--purple); cursor:pointer; font-weight:600; margin:16px 0 8px; }
+.dlg:has(#study) footer { flex-wrap:wrap; }

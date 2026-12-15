@@ -24,12 +24,13 @@ def get(key):
     return rows[0] if rows else None
 
 
-def save(key, subject, kind, title, body):
-    digest = hashlib.sha256(body.encode()).hexdigest()
+def save(key, subject, kind, title, body, original=None):
+    raw = original if original is not None else body.encode()
+    digest = hashlib.sha256(raw).hexdigest()
     if kind != "event":
         path = FILES / digest
         if not path.exists():
-            path.write_text(body)
+            path.write_bytes(raw)
     sql(
         "INSERT OR IGNORE INTO entries VALUES(?,?,?,?,?,'pending',?)",
         key,
@@ -37,7 +38,7 @@ def save(key, subject, kind, title, body):
         kind,
         title,
         digest,
-        body if kind == "event" else None,
+        body if kind in ("event", "pdf") else None,
     )
     return (
         get(key)
@@ -61,3 +62,6 @@ def state(key, value):
 sql(
     "CREATE TABLE IF NOT EXISTS subjects(id TEXT PRIMARY KEY, title TEXT UNIQUE COLLATE NOCASE, description TEXT)"
 )
+
+sql("""CREATE TABLE IF NOT EXISTS pdf_lessons(
+ id TEXT PRIMARY KEY, document TEXT, content TEXT, response TEXT)""")

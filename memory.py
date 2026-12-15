@@ -23,12 +23,16 @@ def records(row):
         return list(map(json.loads, body.splitlines()))
     if row["id"] == "notes":
         return [dict(id=s[:6], text=s) for s in body.split("## ")[1:]]
-    if row["kind"] == "material" and len(body) > 400:
+    if row["kind"] in ("material", "pdf") and (len(body) > 400 or row["kind"] == "pdf"):
         return [
             dict(id=f"{row['id']}-{i}", text=body[i : i + 400])
             for i in range(0, len(body), 400)
         ]
     return [dict(id=row["id"], text=body)]
+
+
+def pdf_kind(key):
+    return "pdf_" + key.replace("-", "")
 
 
 def dataset(subject, kind):
@@ -66,9 +70,13 @@ async def index(key):
         return
     db.state(key, "pending")
     try:
-        async with asyncio.timeout(100):
+        async with asyncio.timeout(300 if row["kind"] == "pdf" else 100):
             items = records(row)
             kind = "attempts" if row["kind"] in ("event", "warmup") else "materials"
+            if row["kind"] == "pdf":
+                kind = pdf_kind(key)
+            if row["kind"] == "event" and items[0]["concept"].startswith("pdf-"):
+                kind = "pdf_attempts"
             subject = row["subject"]
             await cognee.remember(
                 [
@@ -81,7 +89,9 @@ async def index(key):
             )
             for delay in (0, 1, 2, 4):
                 await asyncio.sleep(delay)
-                found = await recall(subject, kind, " ".join(x["id"] for x in items))
+                found = await recall(
+                    subject, kind, " ".join(x["id"] for x in items[:3])
+                )
                 if all(found.get(x["id"]) == x for x in items):
                     db.state(key, "ready")
                     return

@@ -3,12 +3,17 @@ ST.api = (() => {
   let password = "",
     session = crypto.randomUUID();
   const cloud = "/subjects/cloud";
-  async function call(path, body) {
+  async function call(path, body, download = false) {
+    const pdf = body instanceof File;
     const response = await fetch("/api" + path, {
       method: body ? "POST" : "GET",
-      headers: { "X-Password": password, "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: {
+        "X-Password": password,
+        "Content-Type": pdf ? "application/pdf" : "application/json",
+      },
+      body: pdf ? body : body ? JSON.stringify(body) : undefined,
     });
+    if (download && response.ok) return response.blob();
     const data = await response.json();
     if (!response.ok)
       throw Error(
@@ -85,7 +90,8 @@ ST.api = (() => {
         subject,
         name: d.title,
         state: d.state,
-        size: new Blob([d.text]).size + " bytes",
+        pdf: d.pdf,
+        size: d.size + " bytes",
         sections,
         concepts: d.id === "notes" ? 3 : 0,
         raw: d.text,
@@ -355,7 +361,29 @@ ST.api = (() => {
     decision: () => call("/decision"),
     createSubject: (title, description) =>
       call("/subjects", { title, description }),
+    pdf: (d, path, body) =>
+      call("/subjects/" + d.subject + "/pdf/" + d.id + path, body),
+    attempt: (id) => call("/attempts/" + id),
+    download: async (d) => {
+      const blob = await call(
+        "/subjects/" + d.subject + "/pdf/" + d.id,
+        undefined,
+        true,
+      );
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = d.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    },
     addMaterial: async ({ subject, name }, file) => {
+      if (/\.pdf$/i.test(name)) {
+        if (file.size > 5242880) throw Error("PDFs must be 5 MB or smaller.");
+        return call(
+          "/subjects/" + subject + "/pdf?title=" + encodeURIComponent(name),
+          file,
+        );
+      }
       if (file.size > 6000) throw Error("Use up to 1,500 characters.");
       const text = new TextDecoder("utf-8", { fatal: true }).decode(
         await file.arrayBuffer(),
