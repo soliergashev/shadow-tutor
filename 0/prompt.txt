@@ -1,0 +1,14 @@
+yeah i opened the localhost and looks good to me.
+
+---
+
+Push the Shadow Tutor submission to GitHub through the Entire mirror. Do not change any app code.
+
+1. Run `git rev-parse --show-toplevel`, `git remote get-url origin` and `entire status`. Confirm origin is the Entire mirror of gh/soliergashev/shadow-tutor and that tracking is enabled. Stop and report if either is wrong.
+2. Add these lines to .gitignore and nothing else: /shadow-tutor/ (a local design artifact folder), /HACKATHON.md and /SHADOW_TUTOR_START_HERE.md (local planning copies), and .ruff_cache/. Commit only .gitignore with the message "Ignore local design artifact and planning copies".
+3. Run `git status --short`. It must be empty. Never stage or commit .env, data/, shadow-tutor/, uploads, databases, logs or videos.
+4. Run `git diff origin/main --stat` and list the files that will become public.
+5. Run `entire checkpoint list`. For every checkpoint not yet on origin, run `entire checkpoint explain <id> --full`. Check each transcript for API keys, passwords, .env contents, email addresses or other personal data. Never print secret values. If you find anything, stop and report the checkpoint ID and what kind of data it is, without pushing.
+6. If everything is clean, run `git push origin main`.
+7. Verify the push: run `git status -sb` (it should show no "ahead"), `entire status` and `entire checkpoint list`. Confirm the latest commits are visible at https://github.com/soliergashev/shadow-tutor.
+8. Report the pushed commit range, every checkpoint ID and its commit, and the decision checkpoint 01M9XMV57F2XJV43FVSX4R6T6P with its link on the mirror. Never claim the push succeeded unless you verified it.
