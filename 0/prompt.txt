@@ -1,0 +1,77 @@
+as i have 25% limit, what should we do to complete our project with this limit?
+
+---
+
+i tried to upload pdf file in My subjects page but pdf files are not selectable. Why?
+
+---
+
+yes pls do above basic PDF support as you listed
+
+---
+
+i changes model to GPT-6-Luna, does limit refresh to 100% now?
+
+---
+
+also to make explanation, are we using some models? like gpt or claude?
+
+---
+
+where did you get claude api key?
+
+---
+
+did you copy shadow-tutor/.env into shadow-tutor-app/ folder? should we copy it and add to .gitignore?
+
+---
+
+how can i check cognee db and files? where is it stored?
+
+---
+
+what is the password to enter our app?
+
+---
+
+why limit for pdf file to upload is 20 pages?
+
+---
+
+what new subject i can add and upload pdf file into our app? where can i download sample pdf file?
+
+---
+
+i uploaded above water cycle pdf and it says this: No selectable text found. Scanned PDFs need OCR first.
+
+---
+
+i uploaded above nasa pdf and it shows Pending status, what does it mean?
+
+---
+
+i uploaded file and it showed Ready and i generated lesson and quiz, but i dont see that lesson in any page in our website? don't we save the lessons somewhere? we have only subjects but not lessons? is it logical?
+
+---
+
+where can i see the files and data we're saving to Cognee?
+
+---
+
+give cognee full url to see data
+
+---
+
+we deployed our app into our Hetzner server already and i opened this url: http://178.105.45.158:8090/. Does the files uploaded in data folder?
+
+---
+
+when i add particular subject, we generate lesson right? are we using claude to generate lessons and quizzes?
+
+---
+
+i added lessons tab where we show lessons where user can learn. Lessons are main core of our app right? are there some remainning features by plan?
+
+---
+
+i updated the Lessons tab with richer UI and quizzes. Pls review if it looks good to you and what other important features or missing items we should add by hackathon doc
