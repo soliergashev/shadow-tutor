@@ -1,0 +1,17 @@
+regarding 4 items missing we discussed above, lets implement these 3: 
+
+<pasted_content id="ed1b">
+  #  │       Item       │    What it's worth     │                               Effort and risk                               │   Verdict    │
+├─────┼──────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────────────────────┼──────────────┤
+│     │ Impact metric +  │ 20% (Real-world        │                                                                             │              │
+│ 4   │ SUBMISSION.md    │ impact) plus part of   │ ~20 min, low risk: computed from attempts the app already has               │ Do first     │
+│     │                  │ the 10% storytelling   │                                                                             │              │
+├─────┼──────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────────────────────┼──────────────┤
+│ 1   │ Snyk scan +      │ 5% (Security) plus a   │ ~15 min. Snyk isn't installed, so it needs your one-time browser login      │ Do           │
+│     │ SECURITY.md      │ bonus                  │ (snyk auth). Fixes are usually just dependency version bumps.               │              │
+├─────┼──────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────────────────────┼──────────────┤
+│     │                  │                        │ ~30–40 min. The API exists in your Cognee 1.6.13 (cognee/api/v1/improve).   │              │
+│ 2   │ Memory that      │ Bonus                  │ It's an extra billed Claude call after each answer, and it runs on the      │ Do if time   │
+│     │ learns (improve) │                        │ single Cognee worker, so it slows the "Saved to Cognee" confirmation a      │ allows       │
+│     │                  │                        │ little. Must never block grading.
+</pasted_content id="ed1b">
