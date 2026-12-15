@@ -1,7 +1,14 @@
-import asyncio, json, os, sys
+import asyncio
+import json
+import os
+import sys
 from pathlib import Path
-from config import claim_store
+
 import library as db
+from config import claim_store
+
+# isort: split
+# Cognee reads environment and storage settings on first import.
 import cognee
 from cognee import SearchType
 
@@ -110,12 +117,13 @@ async def cli(command):
         attempts = await recall(
             "cloud", "attempts", "What did Alex answer correctly on Linux?"
         )
-        assert (
+        if not (
             "image" in notes["IMG-01"]["text"]
             and attempts["att-2026-12-10-001"]["correct"]
-        )
-        if len(sys.argv) > 2:
-            assert sys.argv[2] in attempts
+        ):
+            raise RuntimeError("Warm-up or image evidence missing")
+        if len(sys.argv) > 2 and sys.argv[2] not in attempts:
+            raise RuntimeError("Expected attempt was not recalled")
         print("VERIFIED", list(notes), list(attempts))
     else:
         raise ValueError(command)

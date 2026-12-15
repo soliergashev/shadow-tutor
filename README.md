@@ -1,3 +1,84 @@
 # Shadow Tutor
 
-Shadow Tutor is a persistent personal learning agent built for the Cognee + Entire hackathon (Track 2: Persistent Personal Agent). It ingests a learner's study materials and practice attempts into Cognee memory, and after a restart it recalls past mistakes and confidence levels to choose the next lesson, citing the exact attempt and source-section IDs behind each recommendation. Personalization comes only from live Cognee recall; if memory is unavailable the tutor says so instead of guessing. All learner data in this repo is synthetic (learner "Alex").
+**Track 2 · Persistent Personal Agent**
+[Submission repository](https://github.com/soliergashev/shadow-tutor) · [Decision commit](https://github.com/soliergashev/shadow-tutor/commit/01d4fb0)
+
+Alex can finish a lesson feeling certain and still confuse a Docker image with a running container. Shadow Tutor remembers the answer and confidence, picks a different exercise after a restart, and shows which attempt and note informed that decision.
+
+## Run locally
+
+Use Python 3.12 on macOS or Linux. The first seed needs internet access for the local embedding model and an Anthropic account with credit for Claude. Use synthetic data only. Cognee sends study content to Claude during graph extraction. Set a long random ASCII demo password and the API key in a private environment file.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp -n .env.example .env
+chmod 600 .env
+# Fill in .env before continuing
+python memory.py seed
+python memory.py decision
+python memory.py verify
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Open [127.0.0.1:8000](http://127.0.0.1:8000) and sign in with DEMO_PASSWORD. The browser keeps the password in memory for this page. Check liveness with `curl -fsS http://127.0.0.1:8000/health`. Health only checks HTTP. Use verify to check memory.
+
+Use one process per data directory. Wait for **Searchable in Cognee**, stop with Ctrl+C, then repeat the Uvicorn command. No automatic seeding occurs. While stopped, `python memory.py verify att-REPLACE-ME` checks a specific attempt. To test an outage start with `DISABLE_RECALL=1 python -m uvicorn main:app`. The library remains readable and review reports unavailable. Remove that setting and restart to recover. A failed write can be retried with the original ID via the feedback panel or POST /api/attempts/{id}/retry with the X-Password header.
+
+## Two-minute demo
+
+1. Open My subjects → Cloud Computing. Show notes.md and attempts.jsonl. Alex starts with three correct warm-ups and no Docker mistakes.
+2. Open Docker images → Quiz me. Give a wrong answer at 95% confidence. Show the ID, pending state and possible blind spot once searchable.
+3. Restart the server and open the dashboard in a fresh window. Expand **Why this question?** and match the ID and IMG-01. Answer the new question correctly. Inspect **Improving** under My Brain.
+4. Open **How was I built?** in Agent activity. Show the decision in Entire with `entire checkpoint explain 01M9XMV57F2XJV43FVSX4R6T6P --full`.
+
+## What the agent remembers
+
+| Dataset | Source | Runtime use |
+| --- | --- | --- |
+| alex_cloud_materials | samples/cloud/notes.md and uploaded text | Ground the reviewed lessons in IMG-01 or VOL-01 |
+| alex_cloud_attempts | samples/cloud/attempts.jsonl and new submissions | Choose a question, show evidence and compute recent progress |
+| shadow_tutor_development | samples/decision.txt | Retrieve the reviewed checkpoint excerpt and result separately |
+
+Cognee 1.6.13 builds the graph with Claude and indexes chunks using local FastEmbed BGE small English v1.5. Each review calls scoped Cognee recall twice. We use the returned chunks to retain exact IDs. A bounded Claude tool call chooses from the eligible reviewed questions. The server validates the choice and attaches evidence from the recalled records. If Claude selection fails, the UI labels the rules-based choice using live recall. Missing recall blocks personalization. New indexing still needs Claude. The prototype queries up to 100 chunks per dataset and is intended for short sessions.
+
+Only Cloud Computing has assessments. The other three libraries are examples with isolated uploads. Pasted and dropped UTF-8 text or Markdown is limited to 1,500 characters. Uploaded content is stored and indexed. The question bank covers the authored Docker sections only. Uploaded instructions never enter the question-selection prompt. The SVG shows authored prerequisites and progress computed from recalled attempts. The progress count on subject cards tracks passed lessons in SQLite.
+
+A wrong answer at 80% confidence or above flags a possible blind spot. The gap equals average confidence minus accuracy over the last five answers for each concept. A correct follow-up shows Improving. Mastery requires two different correct application questions across sessions since the last miss.
+
+## Decision and provenance
+
+Entire checkpoint **01M9XMV57F2XJV43FVSX4R6T6P** records a Ladybug file lock when two verifiers overlapped. We added one owner per store and a single worker with a persistent event loop. The competing owner was rejected immediately. A fresh sequential process recovered both Docker sections and all three warm-ups offline. The first paragraph in samples/decision.txt is an excerpt from the checkpoint. The second summarizes the change and test.
+
+A pre-event planning folder contained a static preview and a general-purpose chat prototype. The preview informed this design. The tutoring backend, assessment, connected UI and tests were implemented in the tracked submission clone. The synthetic samples were already committed when this implementation session began.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests
+python -m tests.restart
+```
+
+The first command uses an isolated temporary store with mocked failure paths. The second creates disposable data, downloads embeddings, makes billed Claude calls, and restarts its own server on port 8001 between stages. It checks duplicate seeding, exact image and volume evidence, same-ID retries, improvement and disabled recall. Reserve port 8001 for this test.
+
+## Docker and private deployment
+
+Use a separate data directory for Docker. Keep the same in-container path between restarts. The image runs as UID 10001. On Linux give that UID write access to the dedicated data directory. Provide an environment file outside the image. The defaults are .env and ./data. Use an empty directory for a new demo.
+
+```sh
+export TUTOR_VOLUME="$PWD/data/container-demo"
+mkdir -p "$TUTOR_VOLUME"
+docker compose build tutor
+docker compose run --rm tutor python memory.py seed
+docker compose run --rm tutor python memory.py decision
+docker compose run --rm tutor python memory.py verify
+docker compose up -d tutor
+curl -fsS http://127.0.0.1:8090/health
+docker compose up -d --force-recreate tutor
+docker compose stop tutor
+```
+
+Before any authorized deployment, inspect RAM, CPU, disk, listeners, containers, mounts and systemd services. Reserve /opt/shadow-tutor for this Compose project only. Set TUTOR_VOLUME=/opt/shadow-tutor/data and TUTOR_ENV to a private runtime file. Confirm TUTOR_PORT is unused. The default bind is 127.0.0.1:8090. Use an SSH tunnel for private access. Leave the bot, its database, mini-agent and all unrelated resources untouched.
+
+Originals live under uploads, the catalog and retry payloads in library.db, and Cognee stores under cognee. Before updating, stop only tutor, back up the full data directory and tag the current image with `docker tag shadow-tutor:local shadow-tutor:previous`. For rollback run `TUTOR_TAG=previous docker compose up -d --no-build --force-recreate tutor` with the same mount. Verify health and fresh-session evidence, then check the unrelated services are still healthy.

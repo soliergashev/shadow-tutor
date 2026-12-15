@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 load_dotenv(os.getenv("TUTOR_ENV", ".env"))
@@ -7,7 +8,11 @@ ROOT = Path(os.getenv("TUTOR_DATA", "data")).resolve()
 STORE = ROOT / "cognee"
 STORE.mkdir(parents=True, exist_ok=True)
 MODEL = os.getenv("MODEL", "claude-sonnet-5-5")
+# Cognee otherwise searches near its installed package and overrides runtime secrets.
+empty_env = STORE / "empty.env"
+empty_env.write_text("")
 os.environ.update(
+    COGNEE_ENV_FILE=str(empty_env),
     SYSTEM_ROOT_DIRECTORY=str(STORE / "system"),
     DATA_ROOT_DIRECTORY=str(STORE / "sources"),
     FASTEMBED_CACHE_PATH=str(STORE / "models"),

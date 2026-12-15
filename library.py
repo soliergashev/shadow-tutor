@@ -1,5 +1,7 @@
-import hashlib, sqlite3
+import hashlib
+import sqlite3
 from contextlib import closing
+
 from config import ROOT
 
 FILES = ROOT / "uploads"

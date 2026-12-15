@@ -1,8 +1,13 @@
-import os, json, time
+import json
+import os
+import time
+
 import httpx
-from config import MODEL
+
+import memory
+import worker
 from assessment import BANK, LESSONS, graph
-import memory, worker
+from config import MODEL
 
 
 async def timed(log, tool, coro):

@@ -1,11 +1,19 @@
-import os, tempfile, unittest, uuid, asyncio
-from unittest.mock import patch, AsyncMock
-from pathlib import Path
+# ruff: noqa: E402 -- isolate storage before importing the application.
+import asyncio
+import os
+import tempfile
+import unittest
+import uuid
+from unittest.mock import AsyncMock, patch
 
 tmp = tempfile.TemporaryDirectory()
 os.environ.update(TUTOR_DATA=tmp.name, DEMO_PASSWORD=uuid.uuid4().hex)
 from fastapi.testclient import TestClient
-import main, agent, worker, memory, library
+
+import agent
+import main
+import memory
+import worker
 from assessment import stats
 
 

@@ -1,0 +1,11 @@
+name: shadow-tutor
+services:
+  tutor:
+    image: shadow-tutor:${TUTOR_TAG:-local}
+    build: .
+    env_file: ${TUTOR_ENV:-.env}
+    volumes:
+      - ${TUTOR_VOLUME:-./data}:/app/data
+    ports:
+      - "127.0.0.1:${TUTOR_PORT:-8090}:8000"
+    stop_grace_period: 120s

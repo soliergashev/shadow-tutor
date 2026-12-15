@@ -1,10 +1,15 @@
 """Run against the disposable rehearsal server only. Restart between stages."""
 
-import os, sys, uuid, time, json
-from pathlib import Path
+import json
+import os
+import sys
+import time
+import uuid
+
 import httpx
-from config import ROOT
+
 from assessment import BANK
+from config import ROOT
 
 client = httpx.Client(
     base_url="http://127.0.0.1:8001/api/",

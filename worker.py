@@ -2,9 +2,10 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from config import claim_store
+
 import library
 import memory
+from config import claim_store
 
 pool = ThreadPoolExecutor(max_workers=1)
 runner = asyncio.Runner()

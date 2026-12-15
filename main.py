@@ -1,19 +1,27 @@
-import asyncio, json, os, secrets, uuid
+import asyncio
+import json
+import os
+import secrets
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+
 from fastapi import (
-    FastAPI,
-    Depends,
-    HTTPException,
-    Header,
-    BackgroundTasks,
     APIRouter,
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
     Request,
 )
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-import agent, worker, library as db
+
+import agent
+import library as db
+import worker
 from assessment import BANK, LESSONS, graph
 
 SUBJECTS = {
