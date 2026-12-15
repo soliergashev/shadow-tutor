@@ -1,0 +1,79 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XQYDQ2MT4F8ZMFSBF9KF53",
+  "session_id": "01a27b42-e03a-7383-a3b8-f684c06808b3",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T20:57:44.777724Z",
+  "branch": "main",
+  "checkpoints_count": 6,
+  "save_step_count": 3,
+  "files_touched": [
+    ".dockerignore",
+    "README.md",
+    "agent.py",
+    "assessment.py",
+    "library.py",
+    "main.py",
+    "static/app.js",
+    "static/design/assets/fonts/LICENSE-Geist.txt",
+    "static/design/assets/fonts/geist-latin-wght-normal.woff2",
+    "static/design/assets/fonts/geist-mono-latin-wght-normal.woff2",
+    "static/design/assets/logo-mark.svg",
+    "static/design/assets/subject-cloud.svg",
+    "static/design/assets/subject-english.svg",
+    "static/design/assets/subject-ml.svg",
+    "static/design/assets/subject-new.svg",
+    "static/design/assets/subject-python.svg",
+    "static/design/css/app.css",
+    "static/design/css/tokens.css",
+    "static/design/index.html",
+    "static/design/js/api.js",
+    "static/design/js/app.js",
+    "static/design/js/components.js",
+    "static/design/js/graph.js",
+    "static/design/js/icons.js",
+    "static/design/js/pages/brain.js",
+    "static/design/js/pages/dashboard.js",
+    "static/design/js/pages/lesson.js",
+    "static/design/js/pages/library.js",
+    "static/design/js/pages/subjects.js",
+    "tests/test_app.py"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "e95a035e4f7c",
+  "checkpoint_transcript_start": 1036,
+  "transcript_lines_at_start": 1036,
+  "compact_transcript_start": 179,
+  "token_usage": {
+    "input_tokens": 82250,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 10959186,
+    "output_tokens": 21367,
+    "api_call_count": 74
+  },
+  "session_token_usage": {
+    "input_tokens": 183003,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 20318746,
+    "output_tokens": 52685,
+    "api_call_count": 210
+  },
+  "redaction": {
+    "replacements": 151,
+    "layers": {
+      "betterleaks": 88,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 51,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 6
+  }
+}

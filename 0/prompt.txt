@@ -1,0 +1,21 @@
+what is demo password?
+
+---
+
+i dont see .env file
+
+---
+
+i got this error 'Failed to execute 'fetch' on 'Window': Failed to read the 'headers' property from 'RequestInit': String contains non ISO-8859-1 code point.'
+
+---
+
+have you implemented all required steps for our shadow app?
+
+---
+
+claude design completed the UI design and generated artifacts. I put inside shadow-tutor/ folder. Can you check if it looks good to you and covers all pages we have. Pls tell me if it looks good to you
+
+---
+
+we dont have to worry about mobile adaptability. Pls adopt this design  preserve its visual appearance, and connect it to our existing working Claude, Cognee and SQLite backend.
