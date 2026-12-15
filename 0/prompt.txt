@@ -1,0 +1,37 @@
+what does 'My brain' page shows? i see some kind of graph
+
+---
+
+i see our lessons pages too simple right? once we add some subject, should we generate more comprehensive lesson with some images and text and some animated videos if possible?
+
+---
+
+we should redesign the lessons tab, what prompt i can give to claude design to redesign it? because main core of our app is learning new lessons
+
+---
+
+i think claude can generate images, not? for demo purpose only
+
+---
+
+i asked codex to read the hackathon doc and show missing criterias for submission. Here is the result '
+
+<pasted_content id="ed1b">
+Next, add these four things for the judging criteria (no Trail for now):
+
+1. Snyk security: scan the dependencies (SCA) and the code (SAST) with the Snyk MCP server or CLI, and fix the real findings. If Snyk isn't set up, stop and tell me how to set it up. Add a SECURITY.md covering what was scanned, what was fixed and what's left. Don't commit any tokens.
+
+2. Memory that learns: after each graded attempt has been saved and is searchable, call cognee's improve/feedback API through the worker, based on the outcome and confidence. First check which API actually exists in the installed cognee 1.6.13. If it fails, log it and show that in the UI, but never block grading. Show "graph refined" with a timestamp in the attempt drawer or the My Brain page. Add a unit test with Cognee mocked.
+
+3. Ontology grounding: add a small OWL ontology (Learner, Concept with DockerImage, DockerContainer and DockerVolume, Section, Exercise, Attempt, Misconception, and relations such as prerequisiteOf, assesses and revealsMisconception) that matches the IDs we already use. Pass it to cognify the way cognee 1.6.13 supports, keep seeding idempotent, and make `memory.py verify` check that an ontology-typed entity is in the graph.
+
+4. Impact and summary: compute a metric from the stored attempts and show it in the UI. Examples: confident errors that a plain quiz score would hide, or how many questions it takes for a blind spot to reach Improving. In SUBMISSION.md, add a "Real-world impact" line (label any estimate as an estimate and give its assumption, no made-up numbers) and a "Bonus criteria implemented" section with a code pointer for each. Update the README demo steps.
+
+Run the unit tests after each step. Ask before running the billed restart test. Commit each step separately after I review. Don't redeploy to Hetzner until I say so; when I do, back up the data directory and tag the current image as previous first, as the README says.
+</pasted_content id="ed1b">
+
+'. Should we implement all these?
+
+---
+
+i put shadow-tutor-design/ folder with new lessons/ page redesign. Pls review and update our Lessons page
