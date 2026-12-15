@@ -1,0 +1,1 @@
+i run above snyk command and it shows 'Your account has been authenticated.'
