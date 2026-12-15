@@ -307,8 +307,16 @@ ST.LESSON = {
       l = byId(it.lesson);
     return { l, q: l.quiz.find((x) => x.id === it.id) };
   };
+  const refinedText = (f) =>
+    !f
+      ? ""
+      : f.status === "running"
+        ? " · refining graph…"
+        : ["completed", "skipped"].includes(f.status)
+          ? " · graph refined " + new Date(f.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : " · graph refinement unavailable";
   const memoryLine = (r) =>
-    `<small class="memory-line" data-attempt="${esc(r.attempt)}">${icon(r.memory === "searchable" ? "check" : "save", 14)}${r.memory === "searchable" ? "Saved to Cognee · " + esc(r.attempt) : r.memory === "failed" ? "Graded · memory save failed" : "Saving to Cognee…"}</small>`;
+    `<small class="memory-line" data-attempt="${esc(r.attempt)}">${icon(r.memory === "searchable" ? "check" : "save", 14)}${r.memory === "searchable" ? "Saved to Cognee · " + esc(r.attempt) + refinedText(r.refined) : r.memory === "failed" ? "Graded · memory save failed" : "Saving to Cognee…"}</small>`;
   const ask = () => {
     const { l, q } = cur(),
       r = z.results[z.i],
@@ -354,16 +362,25 @@ ST.LESSON = {
     }
   };
   async function watchMemory(r) {
-    for (let i = 0; i < 90 && r.memory === "pending"; i++) {
+    const paint = () => {
+      const el = document.querySelector(`[data-attempt="${r.attempt}"]`);
+      if (el) el.outerHTML = memoryLine(r);
+    };
+    // First until the answer is searchable, then while cognee.improve refines the graph.
+    for (let i = 0, quiet = 0; i < 240; i++) {
       await ST.sleep(1000);
+      let a;
       try {
-        const a = await ST.api.attempt(r.attempt);
-        r.memory = a.state;
+        a = await ST.api.attempt(r.attempt);
       } catch {
         break;
       }
-      const el = document.querySelector(`[data-attempt="${r.attempt}"]`);
-      if (el) el.outerHTML = memoryLine(r);
+      r.memory = a.state;
+      r.refined = a.refined;
+      paint();
+      if (a.state === "failed") break;
+      if (a.state === "searchable" && !a.refined && ++quiet > 5) break;
+      if (a.refined && a.refined.status !== "running") break;
     }
   }
   ST.pages.quiz = {

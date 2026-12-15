@@ -219,6 +219,35 @@ ST.pages = ST.pages || {};
     $("#diagnosis")?.focus({ preventScroll: true });
     await finish(false);
   }
+  /* Memory that learns: after a belief-changing answer, cognee.improve reviews the graph. */
+  async function showRefinement(id) {
+    const s = S(),
+      t0 = performance.now(),
+      step = { title: "cognee.improve · refining graph", detail: "Reviewing conflicting facts" };
+    let ref;
+    try {
+      const first = await ST.api.attempt(id);
+      if (!first.refined) {
+        await ST.sleep(2500);
+        if (!(await ST.api.attempt(id)).refined) return;
+      }
+      s.boot.agent.push(step);
+      s.agentAt = { done: s.boot.agent.length - 1, running: s.boot.agent.length - 1 };
+      refresh.agent();
+      ref = await ST.api.refinement(id);
+    } catch {
+      ref = { status: "failed" };
+    }
+    if (!ref) return;
+    const at = ref.at ? new Date(ref.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    const ok = ["completed", "skipped"].includes(ref.status);
+    step.title = ok ? "cognee.improve · graph refined" : "cognee.improve · refinement unavailable";
+    step.detail = ok ? `Graph refined ${at}` : "Grading and memory are unaffected";
+    step.ms = performance.now() - t0;
+    s.agentAt = { done: s.boot.agent.length, running: -1 };
+    if (S().route === "dashboard") refresh.agent();
+  }
+
   async function finish(retry) {
     const s = S(),
       { ch, boot } = s,
@@ -243,6 +272,7 @@ ST.pages = ST.pages || {};
     boot.agent.at(-1).ms = performance.now() - start;
     s.agentAt = { done: boot.agent.length, running: -1 };
     refresh.agent();
+    showRefinement(r.id);
     refresh.challenge();
     if (s.route !== "dashboard") {
       ST.go(s.route);

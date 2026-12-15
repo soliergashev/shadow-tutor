@@ -153,7 +153,7 @@ class Document(BaseModel):
 
 
 def status(row):
-    return dict(
+    out = dict(
         id=row["id"],
         state=(
             "searchable"
@@ -161,6 +161,11 @@ def status(row):
             else row["state"]
         ),
     )
+    if row["kind"] == "event":
+        ref = db.sql("SELECT status, at FROM refinements WHERE attempt=?", row["id"])
+        if ref:
+            out["refined"] = ref[0]
+    return out
 
 
 def queue(row, tasks):

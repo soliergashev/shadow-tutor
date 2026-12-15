@@ -71,3 +71,6 @@ sql("""CREATE TABLE IF NOT EXISTS lesson_progress(
 sql("""CREATE TABLE IF NOT EXISTS lesson_answers(
  id TEXT PRIMARY KEY, lesson TEXT, question TEXT, option INTEGER,
  confidence INTEGER, correct INTEGER, finished INTEGER DEFAULT 0)""")
+
+sql("""CREATE TABLE IF NOT EXISTS refinements(
+ attempt TEXT PRIMARY KEY, status TEXT, detail TEXT, at TEXT)""")

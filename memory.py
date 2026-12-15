@@ -101,6 +101,51 @@ async def index(key):
         raise
 
 
+def changes_belief(event):
+    """A confident error, or a correct answer that fixes an earlier mistake."""
+    if not event["correct"]:
+        return event["confidence"] >= 80
+    earlier = db.sql(
+        "SELECT payload FROM entries WHERE kind='event' AND id != ?", event["id"]
+    )
+    return any(
+        (e := json.loads(r["payload"]))["concept"] == event["concept"]
+        and not e["correct"]
+        and e.get("date", "") < event.get("date", "")
+        for r in earlier
+    )
+
+
+async def refine(key):
+    """Let Cognee review the attempt dataset after the learner's belief changed.
+
+    cognee.improve() reviews dated facts for conflicts (for example a confident
+    wrong answer followed by a correct one) and refreshes the dataset's context
+    index. The result is recorded; failures never affect grading.
+    """
+    from datetime import datetime, timezone
+
+    row = db.get(key)
+    event = json.loads(row["payload"])
+    kind = "pdf_attempts" if event["concept"].startswith("pdf-") else "attempts"
+    name = dataset(row["subject"], kind)
+    async with asyncio.timeout(120):
+        result = await cognee.improve(name, review_conflicts=True)
+    stages = [
+        f"{getattr(st, 'stage', getattr(st, 'name', '?'))}:{getattr(st, 'status', '?')}"
+        for st in getattr(result, "stages", [])
+    ]
+    status = str(getattr(result, "status", "completed"))
+    db.sql(
+        "INSERT OR REPLACE INTO refinements VALUES(?,?,?,?)",
+        key,
+        status,
+        json.dumps(dict(dataset=name, stages=stages, error=getattr(result, "error", None))),
+        datetime.now(timezone.utc).isoformat(),
+    )
+    return status
+
+
 async def cli(command):
     if command == "seed":
         for key, kind, title in [

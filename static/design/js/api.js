@@ -370,6 +370,16 @@ ST.api = (() => {
     pdf: (d, path, body) =>
       call("/subjects/" + d.subject + "/pdf/" + d.id + path, body),
     attempt: (id) => call("/attempts/" + id),
+    /* Poll until cognee.improve has finished for this attempt, or until it is clear none ran. */
+    refinement: async (id, seconds = 150) => {
+      for (let i = 0; i < seconds; i++) {
+        const a = await call("/attempts/" + id);
+        if (a.refined && a.refined.status !== "running") return a.refined;
+        if (!a.refined && i >= 6) return null;
+        await ST.sleep(1000);
+      }
+      return { status: "timeout" };
+    },
     allLessons: () => call("/lessons"),
     impact: () => call("/impact"),
     lessonProgress: (id, section) => call("/lessons/" + id + "/progress", { section }),

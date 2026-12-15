@@ -118,6 +118,49 @@ class Tests(unittest.TestCase):
         self.assertEqual(m["gap"], 23)
         self.assertEqual(self.client.get("/api/impact").status_code, 200)
 
+    def test_memory_that_learns(self):
+        from types import SimpleNamespace
+        import json as js
+
+        def save(key, concept, correct, conf, day):
+            ev = dict(id=key, learner="Alex", subject="cloud", concept=concept,
+                      question_id=concept + "1", question="q", answer="a",
+                      correct=correct, confidence=conf, date=f"2026-11-{day:02}")
+            main.db.save(key, "cloud", "event", concept, js.dumps(ev))
+            main.db.state(key, "ready")
+            return ev
+
+        unsure = save("att-l1", "volumes", False, 40, 1)
+        sure = save("att-l2", "volumes", False, 95, 2)
+        fixed = save("att-l3", "volumes", True, 70, 3)
+        fresh = save("att-l4", "containers", True, 70, 4)
+        self.assertFalse(memory.changes_belief(unsure))
+        self.assertTrue(memory.changes_belief(sure))
+        self.assertTrue(memory.changes_belief(fixed))
+        self.assertFalse(memory.changes_belief(fresh))
+
+        async def direct(fn, *args):
+            return await fn(*args)
+
+        done = SimpleNamespace(status="completed", error=None,
+                               stages=[SimpleNamespace(stage="review_conflicts", status="completed")])
+        with patch.object(worker, "execute", side_effect=direct), patch.object(
+            memory.cognee, "improve", AsyncMock(return_value=done)
+        ) as improve:
+            asyncio.run(worker.improve("att-l2"))
+            asyncio.run(worker.improve("att-l4"))  # not belief-changing: no call
+        improve.assert_called_once_with("alex_cloud_attempts", review_conflicts=True)
+        refined = self.client.get("/api/attempts/att-l2").json()["refined"]
+        self.assertEqual(refined["status"], "completed")
+        self.assertNotIn("refined", self.client.get("/api/attempts/att-l4").json())
+
+        with patch.object(worker, "execute", side_effect=direct), patch.object(
+            memory.cognee, "improve", AsyncMock(side_effect=RuntimeError("llm down"))
+        ):
+            asyncio.run(worker.improve("att-l3"))  # must not raise
+        self.assertEqual(self.client.get("/api/attempts/att-l3").json()["refined"]["status"], "failed")
+        self.assertEqual(self.client.get("/api/attempts/att-l3").json()["state"], "searchable")
+
     def test_prerequisite(self):
         miss = dict(concept="volumes", question_id="volumes1", correct=False)
         action, options, _ = agent.candidates([miss, miss], None)
