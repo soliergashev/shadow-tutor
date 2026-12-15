@@ -71,3 +71,5 @@
 .view-toggles button[aria-pressed="true"] { background: var(--lav-1); color: var(--purple); border-color: var(--lav-2); }
 @media (max-width: 1280px) { .lesson-grid.study-grid { --ol: 0px; } .view-toggles .t-outline { display: none; } }
 @media (max-width: 900px) { .lesson-grid.study-grid { grid-template-columns: minmax(0, 1fr); } .view-toggles { display: none; } }
+.study-grid > .outline { grid-column: 1; } .study-grid > .lesson { grid-column: 2; } .study-grid > .tutor { grid-column: 3; }
+@media (max-width: 900px) { .study-grid > .lesson, .study-grid > .tutor { grid-column: 1; } }
