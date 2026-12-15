@@ -1,0 +1,30 @@
+<pasted_content id="ed1b">
+We're at the Cognee + Entire hackathon (Track 2: Persistent Personal Agent) building "Shadow Tutor". Submissions close at 4:30 PM PST today. This repo is the public submission repo. It's mirrored on Entire and `entire enable --agent claude-code` has already been run, so this session is tracked.
+
+CONTEXT. Read these first, and read-only; don't copy them into this repo:
+- ~/Documents/shadow-tutor/SHADOW_TUTOR_IMPLEMENTATION_PLAN.md (the build plan we follow)
+- ~/Documents/shadow-tutor/shadow_tutor_idea.md (product vision)
+- ~/Documents/shadow-tutor/RULES.md and HACKATHON.md (event rules)
+- Existing scaffold to reuse: ~/Documents/shadow-tutor/{main.py,agent.py,requirements.txt,Dockerfile,static/,preview/}
+- Cognee 1.6.13 is installed in ~/Documents/shadow-tutor/.venv-cognee (Python 3.12). The LLM keys are in ~/Documents/shadow-tutor/.env.
+
+HARD RULES:
+- The repo is PUBLIC and checkpoints publish transcripts. Never commit or print .env, API keys, virtual environments, memory stores, uploads or logs. Use synthetic learner data only (learner "Alex").
+- Before your first commit, create a .gitignore that covers .env, .venv*, __pycache__, .cognee*/cognee storage dirs, *.db, uploads/ and logs.
+- Commit small and often, so each commit gets a linked Entire checkpoint. Don't push until I've reviewed the checkpoint.
+- Cognee must be load-bearing. The agent's personalization must come from live Cognee recall, with no hard-coded or SQLite fallback for learner history.
+
+STEP 1, right now, the first checkpoint:
+1. Add the .gitignore.
+2. Add samples/cloud/notes.md (short Docker notes with section IDs IMG-01 "one image can start many containers" and VOL-01 "what happens to files when a container is removed").
+3. Add samples/cloud/attempts.jsonl (a few dated practice attempts with id, question_id, concept, answer, confidence 0-100, correct. Include a correct Linux warm-up and no Docker mistakes yet).
+4. Update README.md with a one-paragraph project description.
+5. Commit these together with .entire/settings.json, .entire/.gitignore and .claude/settings.json. Then run `entire checkpoint list` and show me the ID.
+
+STEP 2, after I confirm the push:
+Follow plan section 3, "Prove Cognee memory first". Write memory.py with seed and verify commands, using two datasets: alex_cloud_materials and alex_cloud_attempts. Check the installed SDK signatures for remember and recall before you use them. Seed once, then run verify in a NEW process and show that it recalls both sources by ID without re-ingesting. Commit this.
+
+Then continue the plan in order: FastAPI routes, the agent's next-lesson decision with evidence IDs, then the UI pages. Keep the plan's scope-cut rule in mind: if the restart test isn't passing by 2:15 PM, cut to the Cloud Computing flow only. Give me a one-line status after each step.
+</pasted_content id="ed1b">
+
+. Here is hackathon doc: https://docs.google.com/document/d/REDACTED/edit?tab=t.0
