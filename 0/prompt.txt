@@ -1,0 +1,29 @@
+codex finished, i checked localhost. Can you check the implementation, and can i push to gihub and entire?
+
+---
+
+shadow-tutor/ folder should be untracked, it is artifact file. what prompt i can give to codex to push to github? it should also run some entire commands as well
+
+---
+
+can you do above youself instead of codex? i mean push the changes
+
+---
+
+push directly to main branch
+
+---
+
+run this command 'git push https://github.com/soliergashev/shadow-tutor.git main:main'
+
+---
+
+can i tell codex to deploy our project to my Hetzner server? what prompt i can give it?
+
+---
+
+pls put server ip address in prompt, pls read HACKATHON.md file to get server info
+
+---
+
+currently codex is implementing new feature, once it finished, can you deploy to our hetzner server yourself if i tell you?
