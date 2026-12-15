@@ -1,0 +1,53 @@
+i run above snyk command and it shows 'Your account has been authenticated.'
+
+---
+
+enables synk in app.snyk.io website: [Image #5]
+
+---
+
+should i add our shadow-tutor app in snyk website to get the score: [Image #6]. as described in hackathon doc: https://docs.google.com/document/d/REDACTED/edit?tab=t.0
+
+---
+
+how can i see the impact metrics in our shadow tutor webpage? and how can i test if memory that actually learns?
+
+---
+
+i dont see the new card("What a plain score hides") in My Brain page: [Image #7]. Where is it located?
+
+---
+
+i selected wrong answer in dashboard quiz and dont see the cognee.improve [Image #8]
+
+---
+
+where are we saving our lessons generated? in sql database? in cognee?
+
+---
+
+is sql located inside cognee or seperate db?
+
+---
+
+why we decided to use SQL not postgres inside docker container?
+
+---
+
+does cognee works locally within the project?
+
+---
+
+is it correct way of using cognee based on the hackathon doc?
+
+---
+
+are we using cognee's real graph? if yes where?
+
+---
+
+should we update our README.md file by writing the server app's url? so other can open the app live? 'http://178.105.45.158:8090/'
+
+---
+
+updated 'DEMO_PASSWORD' in .env file, pls update the README.md file with live URL and push the changes and redeploy it
