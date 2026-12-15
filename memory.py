@@ -156,15 +156,16 @@ async def cli(command):
             await index(key)
             print("READY", key)
     elif command == "decision":
-        db.save(
-            CHECKPOINT,
-            "development",
-            "decision",
-            "decision.txt",
-            Path("samples/decision.txt").read_text(),
-        )
-        await index(CHECKPOINT)
-        print("READY", CHECKPOINT)
+        # Development memory goes through the Cognee MCP server, not the SDK.
+        import mcp_memory
+
+        text = Path("samples/decision.txt").read_text()
+        record = dict(id=CHECKPOINT, text=text)
+        if (await mcp_memory.recall(CHECKPOINT)).get(CHECKPOINT) != record:
+            print(await mcp_memory.remember(record))
+        if (await mcp_memory.recall(CHECKPOINT)).get(CHECKPOINT) != record:
+            raise RuntimeError("Decision not recalled through MCP")
+        print("READY via MCP", CHECKPOINT)
     elif command == "verify":
         notes = await recall(
             "cloud", "materials", "Which section explains image reuse?"
@@ -185,5 +186,6 @@ async def cli(command):
 
 
 if __name__ == "__main__":
-    owner = claim_store()
+    # The decision command only talks to the MCP server, so it needs no local store lock.
+    owner = None if sys.argv[1] == "decision" else claim_store()
     asyncio.run(cli(sys.argv[1]))

@@ -4,8 +4,36 @@ services:
     image: shadow-tutor:${TUTOR_TAG:-local}
     build: .
     env_file: ${TUTOR_ENV:-.env}
+    environment:
+      COGNEE_MCP_URL: http://memory-mcp:8000/mcp
     volumes:
       - ${TUTOR_VOLUME:-./data}:/app/data
     ports:
       - "127.0.0.1:${TUTOR_PORT:-8090}:8000"
+    depends_on:
+      - memory-mcp
     stop_grace_period: 120s
+
+  # Cognee MCP server for development memory ("How was I built?").
+  # Own store under data/mcp-cognee, reachable only on the internal network.
+  memory-mcp:
+    image: cognee/cognee-mcp:main
+    env_file: ${TUTOR_ENV:-.env}
+    environment:
+      TRANSPORT_MODE: http
+      MCP_ALLOWED_HOSTS: "memory-mcp:*"
+      LLM_PROVIDER: anthropic
+      LLM_MODEL: anthropic/${MODEL:-claude-sonnet-5-5}
+      EMBEDDING_PROVIDER: fastembed
+      EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+      EMBEDDING_DIMENSIONS: "384"
+      TELEMETRY_DISABLED: "true"
+      SYSTEM_ROOT_DIRECTORY: /data/system
+      DATA_ROOT_DIRECTORY: /data/sources
+      FASTEMBED_CACHE_PATH: /data/models
+      HF_HOME: /data/hf
+    # The image reads LLM_API_KEY; reuse the same runtime secret without baking it in.
+    entrypoint: ["sh", "-c", "export LLM_API_KEY=\"$$ANTHROPIC_API_KEY\"; exec /app/entrypoint.sh --transport http --host 0.0.0.0 --port 8000"]
+    volumes:
+      - ${TUTOR_VOLUME:-./data}/mcp-cognee:/data
+    stop_grace_period: 60s

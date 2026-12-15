@@ -287,7 +287,7 @@
         const d = await ST.api.decision();
         ui.dialog({
           title: "How was I built?",
-          sub: "Entire · " + d.id,
+          sub: "Entire checkpoint " + d.id + (d.via ? " · recalled through the " + d.via : ""),
           body: '<div class="file-text">' + esc(d.text) + "</div>",
         });
       } catch {

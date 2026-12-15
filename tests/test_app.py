@@ -161,6 +161,18 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/attempts/att-l3").json()["refined"]["status"], "failed")
         self.assertEqual(self.client.get("/api/attempts/att-l3").json()["state"], "searchable")
 
+    def test_development_memory_over_mcp(self):
+        import mcp_memory
+
+        line = '[graph] Study record {"id": "%s", "text": "We added one worker."}' % memory.CHECKPOINT
+        with patch.object(mcp_memory, "call", AsyncMock(return_value="1 memory found\n" + line)) as call:
+            body = self.client.get("/api/decision").json()
+        self.assertEqual((body["id"], body["via"]), (memory.CHECKPOINT, "Cognee MCP server"))
+        tool, args = call.call_args.args
+        self.assertEqual((tool, args["datasets"], args["search_type"]), ("recall", "shadow_tutor_development", "CHUNKS"))
+        with patch.object(mcp_memory, "call", AsyncMock(side_effect=OSError("down"))):
+            self.assertEqual(self.client.get("/api/decision").status_code, 503)
+
     def test_prerequisite(self):
         miss = dict(concept="volumes", question_id="volumes1", correct=False)
         action, options, _ = agent.candidates([miss, miss], None)

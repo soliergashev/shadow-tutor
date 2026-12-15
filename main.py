@@ -311,19 +311,21 @@ def retry(key: str, tasks: BackgroundTasks):
 
 @api.get("/decision")
 async def decision():
+    """Answer "How was I built?" from development memory, read over Cognee MCP."""
     import memory
+    import mcp_memory
 
-    evidence = await personalize(
-        worker.execute(
-            memory.recall,
-            "development",
-            "materials",
-            "How was the database lock resolved?",
+    try:
+        evidence = await asyncio.wait_for(
+            mcp_memory.recall(memory.CHECKPOINT + " How was the database lock resolved?"),
+            30,
         )
-    )
+    except Exception as exc:
+        print("Development memory (MCP) unavailable", type(exc).__name__)
+        raise HTTPException(503, "Development memory unavailable. Check the Cognee MCP server.")
     if memory.CHECKPOINT not in evidence:
         raise HTTPException(503, "Development memory unavailable")
-    return evidence[memory.CHECKPOINT]
+    return dict(evidence[memory.CHECKPOINT], via="Cognee MCP server")
 
 
 class TutorQuestion(BaseModel):

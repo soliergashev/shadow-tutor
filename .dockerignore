@@ -19,3 +19,4 @@
 !static/design/
 !static/design/**
 !pdf_study.py
+!mcp_memory.py
