@@ -1,0 +1,21 @@
+where are .entire/settings.json, .entire/.gitignore files? i dont see them
+
+---
+
+so you did not delete anything related to entire right?
+
+---
+
+codex implemented the app following SHADOW_TUTOR_START_HERE.md file. Can you check if it completed all features
+
+---
+
+codex is still doing some ui changes, once it finish and i will test. Then can i push this shadow-tutor-app to 'https://github.com/soliergashev/shadow-tutor' repo? right?
+
+---
+
+what purpose entire does here? why we need it?
+
+---
+
+did codex also implement the cognee logic as well? like saving data and files?
