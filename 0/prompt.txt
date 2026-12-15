@@ -1,0 +1,23 @@
+what are the things which are missing right now based on this doc: https://docs.google.com/document/d/REDACTED/edit?tab=t.0
+
+---
+
+how can we add Cognee MCP server?
+
+---
+
+lets do 'One domain via MCP'
+
+---
+
+<task-notification>
+<task-id>b3iwudqqo</task-id>
+<tool-use-id>toolu_01NmYdvVNhsCJnjpNW3Kn31g</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-soliergashev-Documents-shadow-tutor-app/80fdbe7a-f473-45d3-8714-3f0a7d8a0640/tasks/b3iwudqqo.output</output-file>
+<status>completed</status>
+<summary>Background command "docker pull -q cognee/cognee-mcp:main 2&gt;&amp;1 | tail -2; docker images cognee/cognee-mcp --format '{{.Tag}} {{.Size}}'" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+did we run Snyk? what score we got? did we write the score in SECURITY.md file?
