@@ -218,3 +218,13 @@ body.locked{display:block}
 .dlg:has(#study) footer { flex-wrap:wrap; }
 
 .lesson-groups { display: grid; gap: 20px; max-width: 760px; }
+
+/* Collapsible app sidebar (desktop): icon-only rail. */
+.side-toggle { display: grid; margin-left: -6px; }
+body.side-mini { grid-template-columns: 72px minmax(0, 1fr); }
+.side-mini .sidebar { padding: 18px 10px 14px; }
+.side-mini .brand span, .side-mini .guide, .side-mini .profile > span:last-child { display: none; }
+.side-mini .brand { justify-content: center; padding: 0 0 20px; }
+.side-mini #nav a, .side-mini #nav button { font-size: 0; justify-content: center; padding: 0; gap: 0; }
+.side-mini .profile { justify-content: center; }
+@media (max-width: 900px) { .side-toggle { display: none; } body.side-mini { grid-template-columns: minmax(0, 1fr); } .side-mini #nav a, .side-mini #nav button { font-size: 15px; justify-content: flex-start; padding: 0 12px; gap: 12px; } .side-mini .brand span, .side-mini .guide, .side-mini .profile > span:last-child { display: revert; } }

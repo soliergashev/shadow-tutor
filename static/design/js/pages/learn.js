@@ -252,7 +252,7 @@ ST.LESSON = {
       at = list.indexOf(l),
       prev = list[at - 1],
       next = list[at + 1];
-    return `<article class="lesson long"><header><p class="muted">Lesson ${at + 1} of ${list.length}, about ${l.minutes} minutes</p><h1>${esc(l.title)}</h1>
+    return `<article class="lesson long"><div class="view-toggles" role="group" aria-label="Lesson layout">${toggles()}</div><header><p class="muted">Lesson ${at + 1} of ${list.length}, about ${l.minutes} minutes</p><h1>${esc(l.title)}</h1>
         <div class="lesson-meta"><div id="read-state" class="read-state">${readBar(l)}</div><button type="button" class="link" data-act="open-doc" data-id="${esc(l.document)}">${icon("doc", 16)}${esc(l.sourceName)}</button></div></header>
       <section class="objectives"><h2>After this lesson you can</h2><ul>${l.objectives.map((o) => `<li>${icon("target", 17)}${esc(o)}</li>`).join("")}</ul></section>
       ${l.sections
@@ -266,6 +266,14 @@ ST.LESSON = {
       <section id="part-quiz">${quizCard(l)}</section>
       <footer>${prev ? `<button type="button" class="btn secondary" data-act="study-open" data-id="${esc(prev.id)}">${icon("left", 17)}<span>Previous lesson</span></button>` : "<span></span>"}${next ? `<button type="button" class="btn secondary" data-act="study-open" data-id="${esc(next.id)}"><span>Next lesson</span>${icon("right", 17)}</button>` : ui.button("All lessons", { act: "go-lessons" })}</footer></article>`;
   };
+
+  /* Outline and sources rail can be hidden for more reading space; remembered per browser. */
+  const pref = {
+    outline: localStorage.getItem("st-hide-outline") !== "1",
+    rail: localStorage.getItem("st-hide-rail") !== "1",
+  };
+  const toggles = () =>
+    `<button type="button" class="t-outline" data-act="toggle-pane" data-id="outline" aria-pressed="${pref.outline}">${icon("list", 15)}Outline</button><button type="button" data-act="toggle-pane" data-id="rail" aria-pressed="${pref.rail}">${icon("link", 15)}Sources</button>`;
 
   /* Right rail: the memory behind this lesson, instead of the scripted chat. */
   const evidence = () => {
@@ -282,7 +290,7 @@ ST.LESSON = {
     crumbs: () => (lesson() ? [["Lessons", "lessons"], [subjectOf(lesson().subject)?.title || ""], [lesson().title]] : [["Lessons", "lessons"]]),
     render: () =>
       lesson()
-        ? `<div class="lesson-grid">${outline()}${content()}${evidence()}</div>`
+        ? `<div class="lesson-grid study-grid${pref.outline ? "" : " no-outline"}${pref.rail ? "" : " no-rail"}">${outline()}${content()}${evidence()}</div>`
         : `<div class="page">${ui.empty("book", "Choose a lesson", "Open a lesson from the Lessons page.", ui.button("All lessons", { act: "go-lessons", kind: "primary" }))}</div>`,
     mount() {
       Object.keys(picked).forEach((k) => delete picked[k]);
@@ -446,6 +454,14 @@ ST.LESSON = {
       }
     },
     "study-open": (e) => ST.learn.open(e.dataset.id, e.dataset.part),
+    "toggle-pane": (e) => {
+      const k = e.dataset.id;
+      pref[k] = !pref[k];
+      localStorage.setItem(k === "outline" ? "st-hide-outline" : "st-hide-rail", pref[k] ? "" : "1");
+      const grid = $(".study-grid");
+      grid?.classList.toggle(k === "outline" ? "no-outline" : "no-rail", !pref[k]);
+      e.setAttribute("aria-pressed", pref[k]);
+    },
     jump: (e) => $("#part-" + e.dataset.id)?.scrollIntoView({ behavior: ST.calm() ? "auto" : "smooth", block: "start" }),
     "section-done": async (e) => {
       const l = lesson(),

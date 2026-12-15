@@ -37,6 +37,12 @@
   };
 
   /* ---- Routing: plain #names, so links keep working inside any host page ---- */
+  if (localStorage.getItem("st-side-mini")) {
+    document.body.classList.add("side-mini");
+    const t = document.querySelector(".side-toggle");
+    t?.setAttribute("aria-pressed", "true");
+    t?.setAttribute("aria-label", "Expand sidebar");
+  }
   ST.go = (route) => {
     if (location.hash === "#" + route) show(route);
     else location.hash = route;
@@ -386,6 +392,12 @@
         document.documentElement.classList.toggle("calm"),
       ),
     "toggle-nav": () => document.body.classList.toggle("nav-open"),
+    "toggle-side": (e) => {
+      const mini = document.body.classList.toggle("side-mini");
+      localStorage.setItem("st-side-mini", mini ? "1" : "");
+      e.setAttribute("aria-pressed", mini);
+      e.setAttribute("aria-label", mini ? "Expand sidebar" : "Collapse sidebar");
+    },
     "open-streak": (e) =>
       pop(
         e,

@@ -60,3 +60,14 @@
 .evidence-list blockquote { margin: 4px 0 0; padding: 8px 10px; border-left: 3px solid var(--lav-3); background: var(--sunken); border-radius: 6px; font-size: 13px; color: var(--ink-2); }
 .lgroup .muted.pad { padding: 4px 20px 18px; }
 .memory-line { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--ink-2); font-size: 13px; }
+
+/* Lesson reader: hide or show the outline and the sources rail. */
+.lesson-grid.study-grid { grid-template-columns: var(--ol, 236px) minmax(0, 1fr) var(--rl, 350px); transition: grid-template-columns .25s var(--ease); }
+.study-grid.no-outline { --ol: 0px; } .study-grid.no-outline .outline { display: none; }
+.study-grid.no-rail { --rl: 0px; } .study-grid.no-rail .tutor { display: none; }
+.study-grid.no-outline.no-rail .lesson.long { max-width: 860px; margin-inline: auto; width: 100%; }
+.view-toggles { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+.view-toggles button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 550; }
+.view-toggles button[aria-pressed="true"] { background: var(--lav-1); color: var(--purple); border-color: var(--lav-2); }
+@media (max-width: 1280px) { .lesson-grid.study-grid { --ol: 0px; } .view-toggles .t-outline { display: none; } }
+@media (max-width: 900px) { .lesson-grid.study-grid { grid-template-columns: minmax(0, 1fr); } .view-toggles { display: none; } }
