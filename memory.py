@@ -148,6 +148,27 @@ async def refine(key):
     return status
 
 
+async def forget_subject(subject, pdf_ids):
+    """Remove every Cognee dataset that belongs to one subject.
+
+    Returns the dataset names that were removed. A dataset that was never
+    created (for example no quiz answers yet) is skipped; any other failure
+    raises so the caller can keep the subject intact.
+    """
+    kinds = ["materials", "attempts", "profile", "pdf_attempts"] + [pdf_kind(p) for p in pdf_ids]
+    removed = []
+    for kind in kinds:
+        name = dataset(subject, kind)
+        try:
+            await cognee.forget(dataset=name)
+            removed.append(name)
+        except Exception as exc:
+            if type(exc).__name__ == "DatasetNotFoundError" or "not found" in str(exc).lower():
+                continue
+            raise
+    return removed
+
+
 async def cli(command):
     if command == "seed":
         for key, kind, title in [

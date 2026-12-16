@@ -74,3 +74,5 @@ sql("""CREATE TABLE IF NOT EXISTS lesson_answers(
 
 sql("""CREATE TABLE IF NOT EXISTS refinements(
  attempt TEXT PRIMARY KEY, status TEXT, detail TEXT, at TEXT)""")
+
+sql("CREATE TABLE IF NOT EXISTS hidden_subjects(id TEXT PRIMARY KEY)")

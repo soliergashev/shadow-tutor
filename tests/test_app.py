@@ -222,6 +222,45 @@ class Tests(unittest.TestCase):
         with patch.object(worker, "execute", side_effect=RuntimeError("down")):
             self.assertEqual(self.client.post(f"/api/subjects/{sid}/goal-lesson").status_code, 503)
 
+    def test_delete_subject(self):
+        with patch.object(worker, "write", AsyncMock()):
+            sid = self.client.post("/api/subjects", json=dict(title="To delete", description="Learn X", level="Beginner")).json()["id"]
+        main.db.sql("INSERT INTO pdf_lessons VALUES('l-del','goal-%s','{}',NULL)" % sid)
+        main.db.sql("INSERT INTO lesson_progress VALUES('l-del','s1')")
+
+        async def direct(fn, *args):
+            return await fn(*args)
+
+        self.assertEqual(self.client.delete("/api/subjects/cloud").status_code, 409)
+        with patch.object(worker, "execute", side_effect=direct), patch.object(
+            memory.cognee, "forget", AsyncMock(side_effect=RuntimeError("store busy"))
+        ):
+            self.assertEqual(self.client.delete(f"/api/subjects/{sid}").status_code, 503)
+        self.assertTrue(main.db.get("goal-" + sid))  # nothing removed after a failed forget
+
+        class DatasetNotFoundError(Exception):
+            pass
+
+        async def forget(dataset):
+            if dataset.endswith("_pdf_attempts"):
+                raise DatasetNotFoundError()  # never created: skipped
+            return {}
+
+        with patch.object(worker, "execute", side_effect=direct), patch.object(memory.cognee, "forget", side_effect=forget):
+            out = self.client.delete(f"/api/subjects/{sid}").json()
+            self.assertIn(f"alex_{sid}_profile", out["forgotten"])
+            self.assertNotIn(f"alex_{sid}_pdf_attempts", out["forgotten"])
+            self.assertEqual(out["lessons"], 1)
+            self.assertEqual(self.client.delete("/api/subjects/python").status_code, 200)
+        ids = [x["id"] for x in self.client.get("/api/subjects").json()]
+        self.assertNotIn(sid, ids)
+        self.assertNotIn("python", ids)
+        self.assertIn("cloud", ids)
+        self.assertIsNone(main.db.get("goal-" + sid))
+        self.assertEqual(main.db.sql("SELECT * FROM pdf_lessons WHERE id='l-del'"), [])
+        self.assertEqual(main.db.sql("SELECT * FROM lesson_progress WHERE lesson='l-del'"), [])
+        main.db.sql("DELETE FROM hidden_subjects WHERE id='python'")  # other tests use it
+
     def test_prerequisite(self):
         miss = dict(concept="volumes", question_id="volumes1", correct=False)
         action, options, _ = agent.candidates([miss, miss], None)

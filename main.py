@@ -87,9 +87,14 @@ api = APIRouter(prefix="/api", dependencies=[Depends(auth)])
 
 
 def catalog():
+    hidden = {r["id"] for r in db.sql("SELECT id FROM hidden_subjects")}
     return {
-        **SUBJECTS,
-        **{row["id"]: row["title"] for row in db.sql("SELECT * FROM subjects")},
+        k: v
+        for k, v in {
+            **SUBJECTS,
+            **{row["id"]: row["title"] for row in db.sql("SELECT * FROM subjects")},
+        }.items()
+        if k not in hidden
     }
 
 
@@ -129,6 +134,43 @@ def create_subject(body: Subject, tasks: BackgroundTasks):
         row = db.save(record["id"], key, "goal", "Learning goal", json.dumps(record))
         queue(row, tasks)
     return {"id": key}
+
+
+@api.delete("/subjects/{subject}")
+async def delete_subject(subject: str):
+    """Forget a subject in Cognee first, then remove its lessons, answers and files."""
+    import memory
+
+    if subject == "cloud":
+        raise HTTPException(409, "Cloud Computing is the core demo course and can't be deleted.")
+    check(subject)
+    entries = await asyncio.to_thread(db.sql, "SELECT id, kind, digest FROM entries WHERE subject=?", subject)
+    pdf_ids = [e["id"] for e in entries if e["kind"] == "pdf"]
+    try:
+        forgotten = await worker.execute(memory.forget_subject, subject, pdf_ids)
+    except Exception as exc:
+        print("Forget failed", subject, type(exc).__name__)
+        raise HTTPException(503, "Could not remove this subject from memory. Nothing was deleted.")
+
+    def remove():
+        ids = [e["id"] for e in entries]
+        marks = ",".join("?" * len(ids)) or "''"
+        lessons = [r["id"] for r in db.sql(f"SELECT id FROM pdf_lessons WHERE document IN ({marks})", *ids)]
+        lmarks = ",".join("?" * len(lessons)) or "''"
+        db.sql(f"DELETE FROM lesson_progress WHERE lesson IN ({lmarks})", *lessons)
+        db.sql(f"DELETE FROM lesson_answers WHERE lesson IN ({lmarks})", *lessons)
+        db.sql(f"DELETE FROM pdf_lessons WHERE document IN ({marks})", *ids)
+        db.sql(f"DELETE FROM refinements WHERE attempt IN ({marks})", *ids)
+        db.sql("DELETE FROM entries WHERE subject=?", subject)
+        for e in entries:  # remove stored files no other entry still uses
+            if e["digest"] and not db.sql("SELECT 1 FROM entries WHERE digest=?", e["digest"]):
+                (db.FILES / e["digest"]).unlink(missing_ok=True)
+        if subject in SUBJECTS:
+            db.sql("INSERT OR IGNORE INTO hidden_subjects VALUES(?)", subject)
+        db.sql("DELETE FROM subjects WHERE id=?", subject)
+        return dict(deleted=subject, lessons=len(lessons), entries=len(ids), forgotten=forgotten)
+
+    return await asyncio.to_thread(remove)
 
 
 def check(subject, live=False):

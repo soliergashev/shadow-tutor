@@ -9,10 +9,10 @@ ST.api = (() => {
   let password = "",
     session = crypto.randomUUID();
   const cloud = "/subjects/cloud";
-  async function call(path, body, download = false) {
+  async function call(path, body, download = false, method) {
     const pdf = body instanceof File;
     const response = await fetch("/api" + path, {
-      method: body ? "POST" : "GET",
+      method: method || (body ? "POST" : "GET"),
       headers: {
         "X-Password": password,
         "Content-Type": pdf ? "application/pdf" : "application/json",
@@ -367,6 +367,8 @@ ST.api = (() => {
     decision: () => call("/decision"),
     createSubject: (title, description, level = "", preferences = "") =>
       call("/subjects", { title, description, level, preferences }),
+    deleteSubject: (subject) =>
+      call("/subjects/" + encodeURIComponent(subject), undefined, false, "DELETE"),
     goalLesson: (subject) => call("/subjects/" + encodeURIComponent(subject) + "/goal-lesson", {}),
     refineLesson: (id, feedback) => call("/lessons/" + id + "/refine", { feedback }),
     preferences: (subject) => call("/subjects/" + encodeURIComponent(subject) + "/preferences"),

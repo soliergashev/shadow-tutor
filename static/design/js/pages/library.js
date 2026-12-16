@@ -153,7 +153,7 @@ ST.pages = ST.pages || {};
     const s = subject();
     return `<img src="/static/design/assets/subject-${s.art}.svg" alt="" width="220" height="132"><div class="lib-title"><h1>${esc(s.title)}</h1><p>${esc(s.description)}</p>
       <div class="lib-progress">${ui.progress(s.progress, "Subject progress")}<span>${s.total ? `<b>${s.progress}%</b> mastered, ${s.mastered} of ${s.total} concepts` : "No concepts yet"}</span></div></div>
-      <div class="lib-actions">${ui.button("Upload materials", { act: "pick-file", kind: "primary", ico: "upload" })}${ui.button("Paste text", { act: "paste-text", ico: "paste" })}</div>`;
+      <div class="lib-actions">${ui.button("Upload materials", { act: "pick-file", kind: "primary", ico: "upload" })}${ui.button("Paste text", { act: "paste-text", ico: "paste" })}${s.id === "cloud" ? "" : ui.button("Delete subject", { act: "delete-subject", kind: "secondary danger", ico: "x", data: `data-id="${esc(s.id)}"` })}</div>`;
   };
 
   async function upload(name, size, file) {
@@ -417,4 +417,39 @@ ST.pages = ST.pages || {};
         );
     },
   };
+
+  /* Delete a subject: forget it in Cognee, then remove its lessons, answers and files. */
+  ST.pageActions = Object.assign(ST.pageActions || {}, {
+    "delete-subject": (e) => {
+      const s = S().boot.subjects.find((x) => x.id === e.dataset.id);
+      if (!s) return;
+      ui.dialog({
+        title: "Delete " + s.title + "?",
+        sub: "This can't be undone.",
+        body: `<p>Shadow Tutor will forget this subject in Cognee and remove its files, lessons, quiz answers and preferences.</p>`,
+        foot:
+          ui.button("Cancel", { act: "close-dialog" }) +
+          ui.button("Delete subject", { act: "confirm-delete-subject", kind: "primary danger", ico: "x", data: `data-id="${esc(s.id)}"` }),
+      });
+    },
+    "confirm-delete-subject": async (e) => {
+      const id = e.dataset.id,
+        s = S().boot.subjects.find((x) => x.id === id);
+      e.disabled = true;
+      e.innerHTML = '<i class="spin"></i><span>Forgetting in Cognee…</span>';
+      try {
+        await ST.api.deleteSubject(id);
+        ui.close();
+        await ST.api.library(S().boot);
+        await ST.learn?.load?.();
+        if (S().subject === id) S().subject = "cloud";
+        ui.toast((s ? s.title : "Subject") + " deleted and forgotten");
+        ST.go("subjects");
+      } catch (err) {
+        e.disabled = false;
+        e.textContent = "Delete subject";
+        ui.toast(err.message, "bad");
+      }
+    },
+  });
 })();
