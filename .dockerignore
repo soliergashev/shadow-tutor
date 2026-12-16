@@ -12,9 +12,6 @@
 !samples/cloud/notes.md
 !samples/cloud/attempts.jsonl
 !static/
-!static/index.html
-!static/style.css
-!static/app.js
 !samples/decision.txt
 !static/design/
 !static/design/**

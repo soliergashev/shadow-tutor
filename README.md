@@ -42,7 +42,7 @@ Use one process per data directory. Wait for **Searchable in Cognee**, stop with
 
 ## Desktop interface
 
-The default route serves the adapted Claude Design interface in `static/design`. Its local JavaScript adapter uses the authenticated FastAPI routes. No mock backend, simulated progress, or browser-stored learner history is loaded. The original working UI remains at [the classic view](http://127.0.0.1:8000/classic). The two views share the same learner and storage.
+The default route serves the adapted Claude Design interface in `static/design`. Its local JavaScript adapter uses the authenticated FastAPI routes. No mock backend, simulated progress, or browser-stored learner history is loaded.
 
 - **Dashboard** shows the current four-choice exercise, real tool timings and source links. A pending write becomes saved only after exact recall and graph refresh.
 - **My Subjects** creates persistent SQLite subjects. Each library accepts pasted notes or Markdown and text files. Create a subject to organize documents. The reviewed course and quizzes remain scoped to Cloud Computing.

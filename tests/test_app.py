@@ -178,11 +178,12 @@ class Tests(unittest.TestCase):
         action, options, _ = agent.candidates([miss, miss], None)
         self.assertEqual(options, ["containers0"])
 
-    def test_desktop_and_classic(self):
+    def test_desktop_only(self):
         html = self.client.get("/").text
         self.assertIn("/static/design/js/api.js", html)
         self.assertNotIn("mock-backend", html)
-        self.assertEqual(self.client.get("/classic").status_code, 200)
+        self.assertEqual(self.client.get("/classic").status_code, 404)  # legacy view removed
+        self.assertEqual(self.client.get("/static/app.js").status_code, 404)
         self.assertEqual(
             self.client.get("/static/design/assets/logo-mark.svg").status_code, 200
         )

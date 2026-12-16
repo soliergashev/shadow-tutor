@@ -70,11 +70,6 @@ def home():
     return FileResponse("static/design/index.html")
 
 
-@app.get("/classic")
-def classic():
-    return FileResponse("static/index.html")
-
-
 @app.get("/health")
 def health():
     return {"ok": True}
