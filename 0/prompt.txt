@@ -1,0 +1,41 @@
+for demo, pls create a beautiful slide in this doc: https://docs.google.com/presentation/d/REDACTED/edit?slide=id.p#slide=id.p, i opened edit permission.
+
+---
+
+how can i give access to my slides?
+
+---
+
+i changed from Restricted to Anyone with the link, and gave Editor access. Pls go ahead
+
+---
+
+looks very naive, pls include some images of our website and write it meets the requirements of this hackathon doc: https://docs.google.com/document/d/REDACTED/edit?tab=t.0
+
+---
+
+here is judging criteria: [Image #9], what score our project may get. Pls tell me
+
+---
+
+which part of the project we're using Cognee MCP? what cognee MCP does in our case?
+
+---
+
+we're also using the some local features of cognee right except cognee MCP
+
+---
+
+can you write the full info about the shadow app in this google docs: https://docs.google.com/document/d/REDACTED/edit?tab=t.0. How our app meets judging criterias and how our app app works and how it is agent: [Image #10]
+
+---
+
+i submitted the project in submission form, in readme file there is prod url, but how they know the password? how can we change the password for my app?
+
+---
+
+can we improve snyk score? i think we had some critical issues right?
+
+---
+
+lets delete unused /classic UI
