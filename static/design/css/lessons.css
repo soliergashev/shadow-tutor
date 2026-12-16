@@ -73,3 +73,7 @@
 @media (max-width: 900px) { .lesson-grid.study-grid { grid-template-columns: minmax(0, 1fr); } .view-toggles { display: none; } }
 .study-grid > .outline { grid-column: 1; } .study-grid > .lesson { grid-column: 2; } .study-grid > .tutor { grid-column: 3; }
 @media (max-width: 900px) { .study-grid > .lesson, .study-grid > .tutor { grid-column: 1; } }
+.lesson-rail .rail-tabs { display: flex; gap: 6px; padding: 12px 16px 10px; }
+.lesson-rail .rail-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.lesson-rail .rail-body > .chat { flex: 1; }
+.lesson-rail .from-memory { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--purple); margin-bottom: 4px; }

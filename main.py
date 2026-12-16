@@ -714,6 +714,73 @@ async def preferences(subject: str):
     )
 
 
+class Ask(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    previous: list[str] = Field(default_factory=list, max_length=6)
+
+
+@api.post("/lessons/{lesson_id}/ask")
+async def ask_lesson(lesson_id: str, body: Ask):
+    """Answer a question about one lesson, using the lesson and recalled learner memory."""
+    import memory
+
+    view = await asyncio.to_thread(one_lesson, lesson_id)
+    subject = view["subject"]
+    try:
+        try:
+            attempts = await worker.execute(
+                memory.recall, subject, "pdf_attempts", "quiz answers mistakes confidence " + body.question
+            )
+        except Exception as exc:
+            if type(exc).__name__ != "DatasetNotFoundError":  # no answers yet is fine
+                raise
+            attempts = {}
+        profile = (
+            await worker.execute(memory.recall, subject, "profile", "learning goal level preferences feedback")
+            if view["goal"]
+            else {}
+        )
+    except Exception as exc:
+        print("Ask memory unavailable", type(exc).__name__)
+        raise HTTPException(503, "The tutor can't reach your learning memory right now. Retry.")
+    goal = profile.get("goal-" + subject)
+    if view["goal"] and not goal:
+        raise HTTPException(503, "Your learning goal is not in memory yet. Retry in a moment.")
+    recent = sorted(attempts.values(), key=lambda a: a.get("date", ""))[-8:]
+    remembered = dict(
+        goal=goal and {k: goal.get(k) for k in ("goal", "level", "preferences")},
+        preferences=[p["text"] for p in profile.values() if p.get("type") == "feedback"],
+        recent_quiz_answers=[{k: a.get(k) for k in ("question", "answer", "correct", "confidence")} for a in recent],
+    )
+    context = dict(
+        lesson=dict(
+            title=view["title"],
+            sections=[
+                dict(title=s["title"], text=" ".join(
+                    b.get("text", "") + " " + " ".join(" - ".join(i) for i in b.get("items", []))
+                    for b in s["blocks"] if b["type"] != "check"
+                )[:1500])
+                for s in view["sections"]
+            ],
+            key_terms=view["terms"],
+        ),
+        learner_memory=remembered,
+        recent_chat=[m[:600] for m in body.previous],
+        question=body.question,
+    )
+    try:
+        answer = await asyncio.wait_for(pdf_study.ask(context), 50)
+    except Exception as exc:
+        print("Ask unavailable", type(exc).__name__)
+        raise HTTPException(503, "The tutor couldn't answer right now. Retry.")
+    used = []
+    if goal:
+        used.append("your goal and preferences")
+    if recent:
+        used.append(f"{len(recent)} recent quiz answers")
+    return dict(answer=answer, remembered=used)
+
+
 class Progress(BaseModel):
     section: str | None = Field(default=None, max_length=8)
 

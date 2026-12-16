@@ -34,7 +34,7 @@ ST.LESSON = {
     if (["lessons", "study", "quiz"].includes(S().route)) {
       $("#main").innerHTML = ST.pages[S().route].render();
       ST.pages[S().route].after?.();
-      if (S().route === "study") paintPrefs();
+      if (S().route === "study") paintRail();
     }
   };
   ST.learn.load = load;
@@ -278,14 +278,77 @@ ST.LESSON = {
 
   /* Right rail: the memory behind this lesson, instead of the scripted chat. */
   const refineChips = ["Simpler", "More examples", "Harder", "More practice", "Shorter"];
-  const goalRail = (l) => `<aside class="tutor" aria-label="How this lesson was personalized"><header>${ui.logo(30)}<div><h2 class="card-title">Personalized from memory</h2><small>Recalled from Cognee · written by Claude</small></div></header>
-      <div class="pad"><p class="muted small">Written from your goal, your preferences and your quiz results, all recalled from Cognee. There is no source file, so check facts that matter.</p>
-      <div id="pref-box"><p class="muted small">Recalling your preferences…</p></div>
-      <form id="refine-form" class="form"><label for="refine-text"><b>Refine this lesson</b></label>
+  /* The lesson panel: Ask (chat about this lesson), then Refine + Memory for goal lessons,
+     or Sources for PDF lessons. */
+  const chats = {};
+  let railTab = "ask";
+  const chatLog = (l) => {
+    const c = (chats[l.id] ||= { log: [], busy: false });
+    if (!c.log.length && !c.busy)
+      return `<li class="from-tutor"><p>Ask me anything about “${esc(l.title)}”. I use this lesson and what I remember about you in Cognee.</p></li>`;
+    return (
+      c.log
+        .map((m) =>
+          m.error
+            ? `<li class="from-tutor"><p>${esc(m.text)}</p><button type="button" class="link" data-act="lesson-ask-retry">Try again</button></li>`
+            : `<li class="from-${m.who}">${m.memory?.length ? `<span class="from-memory">${icon("save", 14)}Used ${esc(m.memory.join(" and "))}</span>` : ""}<p>${esc(m.text)}</p></li>`,
+        )
+        .join("") + (c.busy ? '<li class="from-tutor typing" aria-label="Tutor is typing"><i></i><i></i><i></i></li>' : "")
+    );
+  };
+  const askPanel = (l) => `<ul id="lesson-chat" class="chat" aria-live="polite">${chatLog(l)}</ul>
+      <div class="quick">${["Explain this simply", "Give me another example", "Why does this matter?", "Give me a hint for the quiz"].map((q) => `<button type="button" data-act="lesson-ask-quick" data-id="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+      <form id="lesson-ask-form" class="ask"><label class="sr" for="lesson-ask">Ask about this lesson</label><input id="lesson-ask" name="q" autocomplete="off" maxlength="500" placeholder="Ask about this lesson"><button type="submit" class="send" aria-label="Send question">${icon("send", 18)}</button></form>`;
+  const refinePanel = () => `<div class="pad"><form id="refine-form" class="form"><label for="refine-text"><b>Refine this lesson</b></label>
       <div class="chips">${refineChips.map((c) => `<button type="button" class="concept-chip" data-act="refine-chip" data-id="${c}"><span>${c}</span></button>`).join("")}</div>
-      <textarea id="refine-text" name="feedback" rows="2" maxlength="300" placeholder="For example, focus on ordering food, use the past tense"></textarea>
+      <textarea id="refine-text" name="feedback" rows="3" maxlength="300" placeholder="For example, focus on ordering food, use the past tense"></textarea>
       <button type="submit" class="btn primary" id="refine-go">Rewrite with my feedback</button>
-      <p class="muted small">Your feedback is saved to Cognee and used for every future lesson in this subject.</p></form></div></aside>`;
+      <p class="muted small">Your feedback is saved to Cognee and used for every future lesson in this subject.</p></form></div>`;
+  const memoryPanel = () => `<div class="pad"><p class="muted small">Written from your goal, your preferences and your quiz results, all recalled from Cognee. There is no source file, so check facts that matter.</p><div id="pref-box"><p class="muted small">Recalling your preferences…</p></div></div>`;
+  const sourcesPanel = (l) => `<div class="pad"><p class="muted small">Each section was checked against a verbatim quote from <b>${esc(l.sourceName)}</b> before this lesson was saved.</p>
+      <ol class="evidence-list">${l.sections.map((s) => `<li><b>${esc(s.title)}</b><blockquote>“${esc(s.source.label)}”</blockquote></li>`).join("")}</ol>
+      <p class="muted small">${l.score ? `Quiz: ${l.score.correct} of ${l.score.total} correct.` : "Quiz answers, with your confidence, are saved to Cognee so the tutor can spot confident mistakes."}</p></div>`;
+  const railTabs = (l) => (l.goal ? [["ask", "Ask"], ["refine", "Refine"], ["memory", "Memory"]] : [["ask", "Ask"], ["sources", "Sources"]]);
+  const railBody = (l) => {
+    const tabs = railTabs(l);
+    if (!tabs.some(([k]) => k === railTab)) railTab = "ask";
+    return { ask: askPanel, refine: refinePanel, memory: memoryPanel, sources: sourcesPanel }[railTab](l);
+  };
+  const rail = (l) => `<aside class="tutor lesson-rail" aria-label="Lesson tutor"><header>${ui.logo(30)}<div><h2 class="card-title">${l.goal ? "Your tutor" : "Your tutor"}</h2><small>${l.goal ? "Personalized from Cognee memory" : "Grounded in your PDF and Cognee memory"}</small></div></header>
+      <div class="rail-tabs filters" role="tablist">${railTabs(l).map(([k, t]) => `<button type="button" role="tab" data-act="rail-tab" data-id="${k}" aria-pressed="${k === railTab}" aria-selected="${k === railTab}">${t}</button>`).join("")}</div>
+      <div id="rail-body" class="rail-body">${railBody(l)}</div></aside>`;
+  const paintRail = () => {
+    const l = lesson(), body = $("#rail-body");
+    if (!l || !body) return;
+    body.innerHTML = railBody(l);
+    document.querySelectorAll(".rail-tabs button").forEach((b) => {
+      b.setAttribute("aria-pressed", b.dataset.id === railTab);
+      b.setAttribute("aria-selected", b.dataset.id === railTab);
+    });
+    if (railTab === "memory") paintPrefs();
+    const log = $("#lesson-chat");
+    if (log) log.scrollTop = log.scrollHeight;
+  };
+  async function askLesson(text) {
+    const l = lesson();
+    if (!l) return;
+    const c = (chats[l.id] ||= { log: [], busy: false });
+    if (c.busy) return;
+    const previous = c.log.filter((m) => !m.error).slice(-6).map((m) => (m.who === "learner" ? "Learner: " : "Tutor: ") + m.text);
+    c.log = c.log.filter((m) => !m.error);
+    c.log.push({ who: "learner", text });
+    c.last = text;
+    c.busy = true;
+    paintRail();
+    try {
+      const r = await ST.api.askLesson(l.id, text, previous);
+      c.log.push({ who: "tutor", text: r.answer, memory: r.remembered });
+    } catch (err) {
+      c.log.push({ who: "tutor", error: true, text: err.message });
+    }
+    c.busy = false;
+    if (lesson() === l && railTab === "ask") paintRail();
+  }
   async function paintPrefs() {
     const l = lesson(), box = $("#pref-box");
     if (!l?.goal || !box) return;
@@ -297,15 +360,7 @@ ST.LESSON = {
       if ($("#pref-box")) $("#pref-box").innerHTML = '<p class="muted small">Preferences unavailable right now.</p>';
     }
   }
-  const evidence = () => {
-    const l = lesson();
-    if (l.goal) return goalRail(l);
-    return `<aside class="tutor" aria-label="Where this lesson comes from"><header>${ui.logo(30)}<div><h2 class="card-title">Grounded in your PDF</h2><small>Recalled from Cognee · written by Claude</small></div></header>
-      <div class="pad"><p class="muted small">Each section was checked against a verbatim quote from <b>${esc(l.sourceName)}</b> before this lesson was saved.</p>
-      <ol class="evidence-list">${l.sections.map((s) => `<li><b>${esc(s.title)}</b><blockquote>“${esc(s.source.label)}”</blockquote></li>`).join("")}</ol>
-      <p class="muted small">${l.score ? `Quiz: ${l.score.correct} of ${l.score.total} correct.` : "Quiz answers, with your confidence, are saved to Cognee so the tutor can spot confident mistakes."}</p>
-      ${ui.button("Ask the AI Tutor", { act: "go-lesson", ico: "tutor" })}</div></aside>`;
-  };
+  const evidence = () => rail(lesson());
 
   ST.pages.study = {
     title: "Lesson",
@@ -316,7 +371,7 @@ ST.LESSON = {
         : `<div class="page">${ui.empty("book", "Choose a lesson", "Open a lesson from the Lessons page.", ui.button("All lessons", { act: "go-lessons", kind: "primary" }))}</div>`,
     mount() {
       Object.keys(picked).forEach((k) => delete picked[k]);
-      paintPrefs();
+      paintRail();
     },
   };
 
@@ -426,6 +481,15 @@ ST.LESSON = {
   document.addEventListener("input", (e) => {
     if (z && e.target.id === "quiz-conf") z.confidence = +e.target.value;
   });
+  document.addEventListener("submit", (e) => {
+    if (e.target.id !== "lesson-ask-form") return;
+    e.preventDefault();
+    const input = $("#lesson-ask"),
+      text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    askLesson(text);
+  });
   document.addEventListener("submit", async (e) => {
     if (e.target.id !== "refine-form") return;
     e.preventDefault();
@@ -517,6 +581,19 @@ ST.LESSON = {
       }
     },
     "study-open": (e) => ST.learn.open(e.dataset.id, e.dataset.part),
+    "rail-tab": (e) => {
+      railTab = e.dataset.id;
+      paintRail();
+    },
+    "lesson-ask-quick": (e) => askLesson(e.dataset.id),
+    "lesson-ask-retry": () => {
+      const c = chats[lesson()?.id];
+      if (c?.last) {
+        c.log = c.log.filter((m) => !m.error);
+        c.log.pop();
+        askLesson(c.last);
+      }
+    },
     "refine-chip": (e) => {
       const t = $("#refine-text");
       t.value = (t.value ? t.value.replace(/[.\s]*$/, "") + ". " : "") + e.dataset.id;

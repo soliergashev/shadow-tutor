@@ -370,6 +370,7 @@ ST.api = (() => {
     deleteSubject: (subject) =>
       call("/subjects/" + encodeURIComponent(subject), undefined, false, "DELETE"),
     goalLesson: (subject) => call("/subjects/" + encodeURIComponent(subject) + "/goal-lesson", {}),
+    askLesson: (id, question, previous) => call("/lessons/" + id + "/ask", { question, previous }),
     refineLesson: (id, feedback) => call("/lessons/" + id + "/refine", { feedback }),
     preferences: (subject) => call("/subjects/" + encodeURIComponent(subject) + "/preferences"),
     pdf: (d, path, body) =>

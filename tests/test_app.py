@@ -261,6 +261,39 @@ class Tests(unittest.TestCase):
         self.assertEqual(main.db.sql("SELECT * FROM lesson_progress WHERE lesson='l-del'"), [])
         main.db.sql("DELETE FROM hidden_subjects WHERE id='python'")  # other tests use it
 
+    def test_ask_about_a_lesson(self):
+        import pdf_study as P
+
+        with patch.object(worker, "write", AsyncMock()):
+            sid = self.client.post("/api/subjects", json=dict(title="Ask test", description="Learn Spanish", level="Beginner")).json()["id"]
+        lesson = P.RichLesson(
+            title="Greetings", summary="s", objectives=["Greet"],
+            sections=[P.Section(title="Hola", blocks=[P.Block(type="text", text="Hola means hello."),
+                      P.Block(type="check", question="Secret?", options=[P.CheckOption(text="x", correct=True), P.CheckOption(text="y")])]),
+                      P.Section(title="Adios", blocks=[P.Block(type="note", text="Adios means goodbye.")])],
+            recap=["r"],
+            quiz=[P.Question(question=f"q{i}", options=[P.Option(text=t) for t in "abcd"], correct=2, explain="KEY-EXPLAIN") for i in range(2)],
+        )
+        main.db.sql("INSERT INTO pdf_lessons VALUES('l-ask','goal-%s',?,NULL)" % sid, lesson.model_dump_json())
+        profile = {"goal-" + sid: dict(id="goal-" + sid, type="goal", goal="Learn Spanish", level="Beginner", preferences="short")}
+        attempts = {"a1": dict(question="q0", answer="a", correct=False, confidence=90, date="1")}
+
+        async def fake(fn, subject, kind, query):
+            return {"profile": profile, "pdf_attempts": attempts}[kind]
+
+        ask = AsyncMock(return_value="Hola is hello.")
+        with patch.object(worker, "execute", side_effect=fake), patch.object(P, "ask", ask):
+            r = self.client.post("/api/lessons/l-ask/ask", json=dict(question="What is hola?", previous=["Learner: hi"])).json()
+        self.assertEqual(r["answer"], "Hola is hello.")
+        self.assertEqual(r["remembered"], ["your goal and preferences", "1 recent quiz answers"])
+        ctx = ask.call_args.args[0]
+        self.assertEqual(ctx["learner_memory"]["goal"]["level"], "Beginner")
+        dumped = __import__("json").dumps(ctx)
+        self.assertNotIn("KEY-EXPLAIN", dumped)  # quiz answer keys never reach the model
+        self.assertNotIn("Secret?", dumped)
+        with patch.object(worker, "execute", side_effect=RuntimeError("down")):
+            self.assertEqual(self.client.post("/api/lessons/l-ask/ask", json=dict(question="x")).status_code, 503)
+
     def test_prerequisite(self):
         miss = dict(concept="volumes", question_id="volumes1", correct=False)
         action, options, _ = agent.candidates([miss, miss], None)
