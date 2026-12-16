@@ -1,0 +1,37 @@
+hey claude, quickly review shadow-tutor-app app to have full context and i will ask questions. It is a hackathon project, here is the doc: https://docs.google.com/document/d/REDACTED/edit?tab=t.0. By grading criteria, aren't we missing any criterias right now?
+
+---
+
+write prompt to implement above 1-4 sections(without 5) to give claude code to add to our code.
+
+---
+
+my claude code session has full context as it added latest all changes and deployed to hetzner
+
+---
+
+based on this doc: https://docs.google.com/document/d/REDACTED/edit?tab=t.0, for demo, should i make a video and slides?
+
+---
+
+can you generate a demo video with some animations based on our shadow tutor app? like 30-40s video. Max 1 min
+
+---
+
+video looks very simple and without voice? to include all pages of our app with animation and voice, do you need screenshots?
+
+---
+
+here is the prod url: http://178.105.45.158:8090/ and you can read password from .env file
+
+---
+
+here is the password: REDACTED
+
+---
+
+can you make the voice more natural(now sounds very robotic), and we can include the adding new subject and uploading files and generate lessons features in the video. Also remove claude text from last page of vide
+
+---
+
+pls explain how we're using Cognee in our app. in simple way, we are partly uisng cognee locally and mcp for some other part
