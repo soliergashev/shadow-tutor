@@ -173,6 +173,55 @@ class Tests(unittest.TestCase):
         with patch.object(mcp_memory, "call", AsyncMock(side_effect=OSError("down"))):
             self.assertEqual(self.client.get("/api/decision").status_code, 503)
 
+    def test_goal_subject_lessons_and_refine(self):
+        import pdf_study as P
+
+        with patch.object(worker, "write", AsyncMock()):
+            sid = self.client.post("/api/subjects", json=dict(
+                title="Spanish travel", description="Talk in Spanish when travelling",
+                level="Beginner", preferences="short, food examples")).json()["id"]
+        goal = main.db.get("goal-" + sid)
+        self.assertEqual((goal["kind"], goal["state"]), ("goal", "pending"))
+        self.assertEqual(self.client.post(f"/api/subjects/{sid}/goal-lesson").status_code, 409)
+        main.db.state("goal-" + sid, "ready")
+        subj = [x for x in self.client.get("/api/subjects").json() if x["id"] == sid][0]
+        self.assertTrue(subj["goal"])
+        self.assertEqual(subj["documents"], 0)  # goal record is not shown as a file
+
+        profile = {"goal-" + sid: dict(id="goal-" + sid, type="goal", goal="Talk in Spanish when travelling", level="Beginner", preferences="short, food examples")}
+        recalls = {"profile": profile, "pdf_attempts": {}}
+
+        async def fake_execute(fn, subject, kind, query):
+            return recalls[kind]
+
+        def lesson(title):
+            return P.RichLesson(
+                title=title, summary="s", objectives=["Order food"],
+                sections=[P.Section(title="A", blocks=[P.Block(type="text", text="Hola.")]),
+                          P.Section(title="B", blocks=[P.Block(type="note", text="Por favor.")])],
+                recap=["Be polite."],
+                quiz=[P.Question(question=f"q{i}", options=[P.Option(text=t) for t in "abcd"], correct=0, explain="e") for i in range(2)],
+            )
+
+        gen = AsyncMock(side_effect=[lesson("Ordering food"), lesson("Ordering food, simpler")])
+        with patch.object(worker, "execute", side_effect=fake_execute), patch.object(P, "generate_topic", gen), patch.object(worker, "write", AsyncMock()):
+            first = self.client.post(f"/api/subjects/{sid}/goal-lesson").json()
+            self.assertTrue(first["goal"])
+            self.assertEqual(first["sections"][0]["source"]["label"], "")
+            ctx = gen.call_args.args[0]
+            self.assertEqual((ctx["level"], ctx["preferences"][0]), ("Beginner", "short, food examples"))
+            self.client.post(f"/api/lessons/{first['id']}/answers", json=dict(question="q1", option="b", confidence=90))
+            refined = self.client.post(f"/api/lessons/{first['id']}/refine", json=dict(feedback="Simpler")).json()
+            self.assertEqual((refined["id"], refined["title"], refined["score"]), (first["id"], "Ordering food, simpler", None))
+            self.assertIn("Simpler", gen.call_args.args[0]["feedback"])
+            pref = main.db.sql("SELECT * FROM entries WHERE subject=? AND kind='preference'", sid)
+            self.assertEqual(len(pref), 1)
+            recalls["profile"]["pref-x"] = dict(id="pref-x", type="feedback", text="Simpler", date="z")
+            prefs = self.client.get(f"/api/subjects/{sid}/preferences").json()
+            self.assertEqual((prefs["goal"]["level"], prefs["feedback"][0]["text"]), ("Beginner", "Simpler"))
+        with patch.object(worker, "execute", side_effect=RuntimeError("down")):
+            self.assertEqual(self.client.post(f"/api/subjects/{sid}/goal-lesson").status_code, 503)
+
     def test_prerequisite(self):
         miss = dict(concept="volumes", question_id="volumes1", correct=False)
         action, options, _ = agent.candidates([miss, miss], None)
@@ -323,8 +372,8 @@ class Tests(unittest.TestCase):
             self.assertEqual([x["id"] for x in listed], [quiz["id"]])
             self.assertEqual(listed[0]["sourceName"], "water.pdf")
             self.assertEqual(self.client.get("/api/subjects/cloud/lessons").json(), [])
-            everywhere = self.client.get("/api/lessons").json()
-            self.assertEqual(everywhere[0]["subject"], "python")
+            everywhere = [x for x in self.client.get("/api/lessons").json() if x["subject"] == "python"]
+            self.assertEqual([x["id"] for x in everywhere], [quiz["id"]])
             lid = "/api/lessons/" + quiz["id"]
             self.assertEqual(self.client.post(lid + "/progress", json=dict(section="s9")).status_code, 404)
             self.client.post(lid + "/progress", json=dict(section="s1"))
@@ -339,5 +388,5 @@ class Tests(unittest.TestCase):
             done = self.client.post(lid + "/finish").json()
             self.assertEqual((done["status"], done["score"], done["wrong"]), ("done", dict(correct=1, total=2), ["q1"]))
             self.client.post(lid + "/answers", json=dict(question="q1", option="a", confidence=70))
-            self.assertEqual(self.client.get("/api/lessons").json()[0]["wrong"], [])
+            self.assertEqual([x for x in self.client.get("/api/lessons").json() if x["id"] == quiz["id"]][0]["wrong"], [])
             self.assertEqual(self.client.post(lid + "/answers", json=dict(question="q7", option="a", confidence=1)).status_code, 404)

@@ -498,11 +498,14 @@
       const btn = $("#dialog footer .primary");
       btn.disabled = true;
       try {
-        const s = await ST.api.createSubject(title, data.description.trim());
+        const s = await ST.api.createSubject(title, data.description.trim(), data.level || "", (data.preferences || "").trim());
         await ST.api.library(S.boot);
         S.subject = s.id;
         ui.toast(title + " created");
-        ST.go("library");
+        if (data.level && data.description.trim()) {
+          await ST.learn.load();
+          ST.go("lessons");
+        } else ST.go("library");
       } catch (x) {
         btn.disabled = false;
         err.hidden = false;

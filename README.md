@@ -58,6 +58,10 @@ When the file is ready, open **Lessons** and choose **New lesson** on that subje
 
 The lesson reader saves reading progress per section. Each quiz answer asks for confidence first, is graded on the server, and is saved to a subject-specific PDF attempts dataset in Cognee. Missed questions come back under **Lessons → Review now**.
 
+## Learn any topic from a goal
+
+Choose **Create new subject**, describe what you want to learn, pick a level and say how you like to learn (for example "Spanish for travel · Beginner · short lessons, food and directions"). No files are needed. The goal and preferences are stored in a per-subject **profile** dataset in Cognee. **New lesson** recalls that profile and the learner's quiz history from Cognee, and Claude writes the next lesson in the same structured format, skipping what was covered and revisiting what was missed. Under each lesson, **Refine this lesson** (Simpler, More examples, Harder, or free text) saves the feedback to Cognee as a lasting preference and rewrites the lesson; later lessons in the subject follow it too. These lessons have no source file, so they are labelled "Written for your goal" instead of citing quotes. If the profile cannot be recalled, generation stops with a clear error (`POST /api/subjects/{id}/goal-lesson`, `POST /api/lessons/{id}/refine`, `GET /api/subjects/{id}/preferences`).
+
 ## Two-minute demo
 
 1. Open My Subjects → Cloud Computing. Show notes.md and attempts.jsonl. Alex starts with three correct warm-ups and no Docker mistakes.

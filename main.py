@@ -96,10 +96,13 @@ def catalog():
 class Subject(BaseModel):
     title: str = Field(min_length=1, max_length=48)
     description: str = Field(default="", max_length=140)
+    # Goal-based subjects: lessons are written from these, remembered in Cognee.
+    level: str = Field(default="", max_length=20)
+    preferences: str = Field(default="", max_length=300)
 
 
 @api.post("/subjects")
-def create_subject(body: Subject):
+def create_subject(body: Subject, tasks: BackgroundTasks):
     title = body.title.strip()
     if not title or title.casefold() in {v.casefold() for v in catalog().values()}:
         raise HTTPException(409, "Choose a unique subject name")
@@ -112,6 +115,19 @@ def create_subject(body: Subject):
     )
     if key not in catalog():
         raise HTTPException(409, "Subject exists")
+    goal = body.description.strip()
+    if body.level and goal:
+        record = dict(
+            id="goal-" + key,
+            type="goal",
+            subject=title,
+            goal=goal,
+            level=body.level.strip(),
+            preferences=body.preferences.strip(),
+            date=datetime.now(timezone.utc).isoformat(),
+        )
+        row = db.save(record["id"], key, "goal", "Learning goal", json.dumps(record))
+        queue(row, tasks)
     return {"id": key}
 
 
@@ -129,8 +145,9 @@ def subjects():
             title=v,
             example=k in SUBJECTS and k != "cloud",
             description=descriptions.get(k, ""),
+            goal=bool(db.sql("SELECT 1 FROM entries WHERE id=?", "goal-" + k)),
             **db.sql(
-                "SELECT count(*) documents FROM entries WHERE kind!='event' AND subject=?",
+                "SELECT count(*) documents FROM entries WHERE kind NOT IN ('event','goal','preference') AND subject=?",
                 k,
             )[0],
             completed=db.sql(
@@ -197,7 +214,7 @@ def documents(subject: str):
             sections=["IMG-01", "VOL-01"] if r["id"] == "notes" else [r["id"]]
         )
         for r in db.sql(
-            "SELECT * FROM entries WHERE subject=? AND kind!='event'", subject
+            "SELECT * FROM entries WHERE subject=? AND kind NOT IN ('event','goal','preference')", subject
         )
     ]
 
@@ -485,6 +502,7 @@ def lesson_view(r):
         subject=r["subject"],
         document=r["document"],
         sourceName=r["source"],
+        goal=r["document"].startswith("goal-"),
         title=lesson.title,
         summary=lesson.summary,
         minutes=lesson.minutes,
@@ -513,7 +531,7 @@ def lesson_view(r):
 
 LESSON_SQL = """SELECT l.id, l.document, l.content, l.response, e.title source,
  e.subject FROM pdf_lessons l
- JOIN entries e ON e.id = l.document AND e.kind = 'pdf'"""
+ JOIN entries e ON e.id = l.document AND e.kind IN ('pdf', 'goal')"""
 
 
 def list_lessons(subject=None):
@@ -530,6 +548,128 @@ def one_lesson(lesson_id):
     if not rows:
         raise HTTPException(404, "Lesson not found")
     return lesson_view(rows[0])
+
+
+# ---- Goal-based subjects: lessons from the learner's goal and memory, no files needed.
+
+
+async def goal_context(subject, extra=None, exclude=None):
+    """Recall the goal, preferences and quiz history for a subject from Cognee."""
+    import memory
+
+    try:
+        profile = await worker.execute(
+            memory.recall, subject, "profile", "learning goal level preferences feedback"
+        )
+        try:
+            attempts = await worker.execute(
+                memory.recall, subject, "pdf_attempts", "quiz answers mistakes confidence"
+            )
+        except Exception as exc:
+            # A new subject has no quiz history yet, so its dataset does not exist.
+            if type(exc).__name__ != "DatasetNotFoundError":
+                raise
+            attempts = {}
+    except Exception as exc:
+        print("Goal memory unavailable", type(exc).__name__)
+        raise HTTPException(503, "Your learning memory is unavailable. Check Cognee and retry.")
+    goal = profile.get("goal-" + subject)
+    if not goal:
+        raise HTTPException(503, "Your learning goal is not in memory yet. Wait a moment and retry.")
+    prefs = sorted(
+        (p for p in profile.values() if p.get("type") == "feedback"),
+        key=lambda p: p.get("date", ""),
+    )
+    covered = [
+        pdf_study.upgrade(r["content"]).title
+        for r in db.sql("SELECT id, content FROM pdf_lessons WHERE document=? ORDER BY rowid", "goal-" + subject)
+        if r["id"] != exclude
+    ]
+    recent = sorted(attempts.values(), key=lambda a: a.get("date", ""))[-12:]
+    return dict(
+        goal=goal["goal"],
+        subject=goal.get("subject"),
+        level=goal.get("level"),
+        preferences=[goal.get("preferences")] + [p["text"] for p in prefs],
+        recent_quiz_answers=[
+            {k: a.get(k) for k in ("question", "answer", "correct", "confidence")} for a in recent
+        ],
+        covered_lesson_titles=covered,
+        feedback=extra,
+    )
+
+
+@api.post("/subjects/{subject}/goal-lesson")
+async def goal_lesson(subject: str):
+    check(subject)
+    row = await asyncio.to_thread(db.get, "goal-" + subject)
+    if not row:
+        raise HTTPException(404, "This subject has no learning goal")
+    if row["state"] != "ready":
+        raise HTTPException(409, "Saving your goal to memory. Try again in a few seconds.")
+    context = await goal_context(subject)
+    try:
+        lesson = await asyncio.wait_for(pdf_study.generate_topic(context), 130)
+    except Exception as exc:
+        print("Goal lesson unavailable", type(exc).__name__, str(exc)[:200])
+        raise HTTPException(503, "Could not write a lesson right now. Retry.")
+    lesson_id = str(uuid.uuid4())
+    await asyncio.to_thread(
+        db.sql, "INSERT INTO pdf_lessons VALUES(?,?,?,NULL)", lesson_id, row["id"], lesson.model_dump_json()
+    )
+    return await asyncio.to_thread(one_lesson, lesson_id)
+
+
+class Refine(BaseModel):
+    feedback: str = Field(min_length=2, max_length=300)
+
+
+@api.post("/lessons/{lesson_id}/refine")
+async def refine_lesson(lesson_id: str, body: Refine, tasks: BackgroundTasks):
+    """Remember the learner's feedback in Cognee, then rewrite this lesson with it."""
+    view = await asyncio.to_thread(one_lesson, lesson_id)
+    if not view["goal"]:
+        raise HTTPException(409, "Only goal-based lessons can be refined")
+    subject = view["subject"]
+    record = dict(
+        id="pref-" + uuid.uuid4().hex,
+        type="feedback",
+        text=body.feedback.strip(),
+        lesson=view["title"],
+        date=datetime.now(timezone.utc).isoformat(),
+    )
+    row = await asyncio.to_thread(db.save, record["id"], subject, "preference", "Preference", json.dumps(record))
+    queue(row, tasks)
+    context = await goal_context(subject, extra=f"Rewrite the lesson '{view['title']}' applying: {record['text']}", exclude=lesson_id)
+    try:
+        lesson = await asyncio.wait_for(pdf_study.generate_topic(context), 130)
+    except Exception as exc:
+        print("Refine unavailable", type(exc).__name__, str(exc)[:200])
+        raise HTTPException(503, "Could not rewrite the lesson right now. Your feedback is saved.")
+    def replace():
+        db.sql("UPDATE pdf_lessons SET content=?, response=NULL WHERE id=?", lesson.model_dump_json(), lesson_id)
+        db.sql("DELETE FROM lesson_progress WHERE lesson=?", lesson_id)
+        db.sql("DELETE FROM lesson_answers WHERE lesson=?", lesson_id)
+        return one_lesson(lesson_id)
+    return await asyncio.to_thread(replace)
+
+
+@api.get("/subjects/{subject}/preferences")
+async def preferences(subject: str):
+    """What Cognee remembers about how this learner wants to learn this subject."""
+    check(subject)
+    import memory
+
+    try:
+        profile = await worker.execute(memory.recall, subject, "profile", "learning goal level preferences feedback")
+    except Exception:
+        raise HTTPException(503, "Learning memory unavailable")
+    goal = profile.get("goal-" + subject)
+    notes = sorted((p for p in profile.values() if p.get("type") == "feedback"), key=lambda p: p.get("date", ""))
+    return dict(
+        goal=goal and {k: goal.get(k) for k in ("goal", "level", "preferences")},
+        feedback=[dict(text=p["text"], lesson=p.get("lesson"), date=p.get("date")) for p in notes],
+    )
 
 
 class Progress(BaseModel):

@@ -12,6 +12,8 @@ In a live test, a 95%-confident error on images0 prompted images1 after a restar
 
 PDF lessons extend the same loop to any text PDF: Claude writes a structured lesson from the text recalled out of Cognee, every section must quote the PDF verbatim before it is saved, and every quiz answer and its confidence go back into Cognee.
 
+**Learn any topic from a goal** · A learner can create a subject from a goal alone ("Spanish for travel, beginner, food and directions"). The goal and every refinement ("Simpler, add pronunciation") are remembered in a per-subject Cognee profile dataset; each new lesson is written from that recalled profile plus the learner's quiz history. In a live test, feedback given on one lesson (add pronunciation) was applied automatically to the next lesson.
+
 **Bonus criteria implemented**
 - **App explains its own development** · the reviewed checkpoint excerpt is stored in its own Cognee dataset and recalled by “How was I built?” (`GET /api/decision` in `main.py`, `memory.py decision`, `samples/decision.txt`).
 - **Memory that learns** · after a belief-changing attempt (a confident error, or the correct answer that fixes an earlier miss), the Cognee worker calls `cognee.improve(dataset, review_conflicts=True)`; the result and time are shown as “graph refined” (`memory.refine`, `memory.changes_belief`, `worker.improve`, test `test_memory_that_learns`).

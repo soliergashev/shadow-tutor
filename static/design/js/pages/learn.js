@@ -34,6 +34,7 @@ ST.LESSON = {
     if (["lessons", "study", "quiz"].includes(S().route)) {
       $("#main").innerHTML = ST.pages[S().route].render();
       ST.pages[S().route].after?.();
+      if (S().route === "study") paintPrefs();
     }
   };
   ST.learn.load = load;
@@ -114,15 +115,15 @@ ST.LESSON = {
         const all = items().filter((l) => l.subject === s.id),
           list = all.filter((l) => show(l, s)),
           pdf = b.documents.find((d) => d.subject === s.id && d.pdf && d.state === "ready");
-        if (!list.length && (f || view.filter !== "all" || !pdf)) return "";
+        if (!list.length && (f || view.filter !== "all" || !(pdf || s.goal))) return "";
         const done = all.filter((l) => l.status === "done").length,
           files = b.documents.filter((d) => d.subject === s.id).length,
           open = !!f || view.filter !== "all" || !view.closed.has(s.id),
           busy = view.busy === s.id;
-        return `<section class="lgroup ${open ? "open" : ""}" id="group-${esc(s.id)}"><header><img src="${art(s)}" alt=""><div class="lgroup-title"><h2>${esc(s.title)}</h2><p>${all.length} ${all.length === 1 ? "lesson" : "lessons"} from ${files} ${files === 1 ? "file" : "files"}</p></div>
+        return `<section class="lgroup ${open ? "open" : ""}" id="group-${esc(s.id)}"><header><img src="${art(s)}" alt=""><div class="lgroup-title"><h2>${esc(s.title)}</h2><p>${all.length} ${all.length === 1 ? "lesson" : "lessons"} ${s.goal ? "written for your goal" : `from ${files} ${files === 1 ? "file" : "files"}`}</p></div>
           <div class="lgroup-progress"><span>${done} of ${all.length} done</span>${ui.progress(all.length ? Math.round((done / all.length) * 100) : 0, s.title + " lessons done")}</div>
-          ${pdf ? `<button type="button" class="btn secondary" data-act="generate-lesson" data-id="${esc(s.id)}"${view.busy ? " disabled" : ""}>${busy ? '<i class="spin"></i><span>Recalling your PDF and writing…</span>' : icon("plus", 17) + "<span>New lesson</span>"}</button>` : ui.button("Add files", { act: "open-subject", ico: "plus", data: `data-id="${esc(s.id)}"` })}<button type="button" class="icon-btn fold" data-act="fold-group" data-id="${esc(s.id)}" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(s.title)}">${icon("chevron", 20)}</button></header>
-          ${open ? (list.length ? `<ol>${list.map((l) => row(l, all.indexOf(l) + 1)).join("")}</ol>` : `<p class="muted pad">No lessons yet. Choose New lesson to generate one from ${esc(pdf.name)}.</p>`) : ""}</section>`;
+          ${pdf || s.goal ? `<button type="button" class="btn secondary" data-act="generate-lesson" data-id="${esc(s.id)}"${view.busy ? " disabled" : ""}>${busy ? '<i class="spin"></i><span>${s.goal ? "Recalling your goal and writing…" : "Recalling your PDF and writing…"}</span>' : icon("plus", 17) + "<span>New lesson</span>"}</button>` : ui.button("Add files", { act: "open-subject", ico: "plus", data: `data-id="${esc(s.id)}"` })}<button type="button" class="icon-btn fold" data-act="fold-group" data-id="${esc(s.id)}" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(s.title)}">${icon("chevron", 20)}</button></header>
+          ${open ? (list.length ? `<ol>${list.map((l) => row(l, all.indexOf(l) + 1)).join("")}</ol>` : `<p class="muted pad">No lessons yet. Choose New lesson to ${s.goal ? "get your first lesson for this goal" : "generate one from " + esc(pdf.name)}.</p>`) : ""}</section>`;
       })
       .join("");
     const all = cloudGroup(f) + out;
@@ -253,12 +254,12 @@ ST.LESSON = {
       prev = list[at - 1],
       next = list[at + 1];
     return `<article class="lesson long"><div class="view-toggles" role="group" aria-label="Lesson layout">${toggles()}</div><header><p class="muted">Lesson ${at + 1} of ${list.length}, about ${l.minutes} minutes</p><h1>${esc(l.title)}</h1>
-        <div class="lesson-meta"><div id="read-state" class="read-state">${readBar(l)}</div><button type="button" class="link" data-act="open-doc" data-id="${esc(l.document)}">${icon("doc", 16)}${esc(l.sourceName)}</button></div></header>
+        <div class="lesson-meta"><div id="read-state" class="read-state">${readBar(l)}</div>${l.goal ? `<span class="muted small">${icon("spark", 16)} Written for your goal</span>` : `<button type="button" class="link" data-act="open-doc" data-id="${esc(l.document)}">${icon("doc", 16)}${esc(l.sourceName)}</button>`}</div></header>
       <section class="objectives"><h2>After this lesson you can</h2><ul>${l.objectives.map((o) => `<li>${icon("target", 17)}${esc(o)}</li>`).join("")}</ul></section>
       ${l.sections
         .map(
           (s, i) => `<section class="part" id="part-${s.id}"><h2>${esc(s.title)}</h2>${s.blocks.map((b, n) => (block[b.type] ? block[b.type](b, s.id + ":" + n) : "")).join("")}
-        <div class="part-foot"><button type="button" class="cite" data-act="open-doc" data-id="${esc(l.document)}" title="${esc(s.source.label)}">${icon("link", 14)}“${esc(clip(s.source.label, 48))}”</button><span data-foot="${s.id}">${sectionFoot(l, s, i)}</span></div></section>`,
+        <div class="part-foot">${s.source.label ? `<button type="button" class="cite" data-act="open-doc" data-id="${esc(l.document)}" title="${esc(s.source.label)}">${icon("link", 14)}“${esc(clip(s.source.label, 48))}”</button>` : "<span></span>"}<span data-foot="${s.id}">${sectionFoot(l, s, i)}</span></div></section>`,
         )
         .join("")}
       ${l.terms.length ? `<section class="part" id="part-terms"><div class="terms-head"><h2>Key terms</h2><button type="button" class="link" data-act="hide-terms" aria-pressed="false">Hide definitions to test yourself</button></div><dl class="terms">${l.terms.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl></section>` : '<span id="part-terms"></span>'}
@@ -276,8 +277,29 @@ ST.LESSON = {
     `<button type="button" class="t-outline" data-act="toggle-pane" data-id="outline" aria-pressed="${pref.outline}">${icon("list", 15)}Outline</button><button type="button" data-act="toggle-pane" data-id="rail" aria-pressed="${pref.rail}">${icon("link", 15)}Sources</button>`;
 
   /* Right rail: the memory behind this lesson, instead of the scripted chat. */
+  const refineChips = ["Simpler", "More examples", "Harder", "More practice", "Shorter"];
+  const goalRail = (l) => `<aside class="tutor" aria-label="How this lesson was personalized"><header>${ui.logo(30)}<div><h2 class="card-title">Personalized from memory</h2><small>Recalled from Cognee · written by Claude</small></div></header>
+      <div class="pad"><p class="muted small">Written from your goal, your preferences and your quiz results, all recalled from Cognee. There is no source file, so check facts that matter.</p>
+      <div id="pref-box"><p class="muted small">Recalling your preferences…</p></div>
+      <form id="refine-form" class="form"><label for="refine-text"><b>Refine this lesson</b></label>
+      <div class="chips">${refineChips.map((c) => `<button type="button" class="concept-chip" data-act="refine-chip" data-id="${c}"><span>${c}</span></button>`).join("")}</div>
+      <textarea id="refine-text" name="feedback" rows="2" maxlength="300" placeholder="For example, focus on ordering food, use the past tense"></textarea>
+      <button type="submit" class="btn primary" id="refine-go">Rewrite with my feedback</button>
+      <p class="muted small">Your feedback is saved to Cognee and used for every future lesson in this subject.</p></form></div></aside>`;
+  async function paintPrefs() {
+    const l = lesson(), box = $("#pref-box");
+    if (!l?.goal || !box) return;
+    try {
+      const p = await ST.api.preferences(l.subject);
+      if (!$("#pref-box")) return;
+      $("#pref-box").innerHTML = `<ol class="evidence-list">${p.goal ? `<li><b>Goal · ${esc(p.goal.level || "")}</b><blockquote>${esc(p.goal.goal)}${p.goal.preferences ? " · " + esc(p.goal.preferences) : ""}</blockquote></li>` : ""}${p.feedback.map((f) => `<li><b>Your feedback</b><blockquote>${esc(f.text)}</blockquote></li>`).join("")}</ol>`;
+    } catch {
+      if ($("#pref-box")) $("#pref-box").innerHTML = '<p class="muted small">Preferences unavailable right now.</p>';
+    }
+  }
   const evidence = () => {
     const l = lesson();
+    if (l.goal) return goalRail(l);
     return `<aside class="tutor" aria-label="Where this lesson comes from"><header>${ui.logo(30)}<div><h2 class="card-title">Grounded in your PDF</h2><small>Recalled from Cognee · written by Claude</small></div></header>
       <div class="pad"><p class="muted small">Each section was checked against a verbatim quote from <b>${esc(l.sourceName)}</b> before this lesson was saved.</p>
       <ol class="evidence-list">${l.sections.map((s) => `<li><b>${esc(s.title)}</b><blockquote>“${esc(s.source.label)}”</blockquote></li>`).join("")}</ol>
@@ -294,6 +316,7 @@ ST.LESSON = {
         : `<div class="page">${ui.empty("book", "Choose a lesson", "Open a lesson from the Lessons page.", ui.button("All lessons", { act: "go-lessons", kind: "primary" }))}</div>`,
     mount() {
       Object.keys(picked).forEach((k) => delete picked[k]);
+      paintPrefs();
     },
   };
 
@@ -404,6 +427,28 @@ ST.LESSON = {
     if (z && e.target.id === "quiz-conf") z.confidence = +e.target.value;
   });
   document.addEventListener("submit", async (e) => {
+    if (e.target.id !== "refine-form") return;
+    e.preventDefault();
+    const l = lesson(),
+      text = $("#refine-text").value.trim(),
+      btn = $("#refine-go");
+    if (!l || text.length < 2) return ui.toast("Tell me how to change the lesson.", "bad");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="spin"></i><span>Rewriting from your feedback…</span>';
+    try {
+      const fresh = await ST.api.refineLesson(l.id, text);
+      Object.assign(l, fresh);
+      ui.toast("Lesson rewritten. Your feedback is saved to memory.");
+      repaint();
+      paintPrefs();
+      scrollTo(0, 0);
+    } catch (err) {
+      ui.toast(err.message, "bad");
+      btn.disabled = false;
+      btn.textContent = "Rewrite with my feedback";
+    }
+  });
+  document.addEventListener("submit", async (e) => {
     if (e.target.id !== "quiz-form") return;
     e.preventDefault();
     if (!z || z.state === "busy") return;
@@ -454,12 +499,13 @@ ST.LESSON = {
     },
     "generate-lesson": async (e) => {
       const sid = e.dataset.id,
+        goal = subjectOf(sid)?.goal,
         d = S().boot.documents.find((x) => x.subject === sid && x.pdf && x.state === "ready");
-      if (!d || view.busy) return;
+      if ((!d && !goal) || view.busy) return;
       view.busy = sid;
       paintList();
       try {
-        const l = await ST.api.pdf(d, "/lesson", {});
+        const l = goal ? await ST.api.goalLesson(sid) : await ST.api.pdf(d, "/lesson", {});
         view.busy = null;
         await load();
         ui.toast("Lesson ready: " + l.title);
@@ -471,6 +517,11 @@ ST.LESSON = {
       }
     },
     "study-open": (e) => ST.learn.open(e.dataset.id, e.dataset.part),
+    "refine-chip": (e) => {
+      const t = $("#refine-text");
+      t.value = (t.value ? t.value.replace(/[.\s]*$/, "") + ". " : "") + e.dataset.id;
+      t.focus();
+    },
     "toggle-pane": (e) => {
       const k = e.dataset.id;
       pref[k] = !pref[k];

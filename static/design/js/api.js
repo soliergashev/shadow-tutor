@@ -365,8 +365,11 @@ ST.api = (() => {
       return bootstrap();
     },
     decision: () => call("/decision"),
-    createSubject: (title, description) =>
-      call("/subjects", { title, description }),
+    createSubject: (title, description, level = "", preferences = "") =>
+      call("/subjects", { title, description, level, preferences }),
+    goalLesson: (subject) => call("/subjects/" + encodeURIComponent(subject) + "/goal-lesson", {}),
+    refineLesson: (id, feedback) => call("/lessons/" + id + "/refine", { feedback }),
+    preferences: (subject) => call("/subjects/" + encodeURIComponent(subject) + "/preferences"),
     pdf: (d, path, body) =>
       call("/subjects/" + d.subject + "/pdf/" + d.id + path, body),
     attempt: (id) => call("/attempts/" + id),

@@ -17,7 +17,7 @@ CHECKPOINT = "01M9XMV57F2XJV43FVSX4R6T6P"
 
 def records(row):
     body = db.read(row)
-    if row["kind"] == "event":
+    if row["kind"] in ("event", "goal", "preference"):
         return [json.loads(body)]
     if row["kind"] == "warmup":
         return list(map(json.loads, body.splitlines()))
@@ -73,6 +73,8 @@ async def index(key):
         async with asyncio.timeout(300 if row["kind"] == "pdf" else 100):
             items = records(row)
             kind = "attempts" if row["kind"] in ("event", "warmup") else "materials"
+            if row["kind"] in ("goal", "preference"):
+                kind = "profile"  # the learner's goal and lesson preferences
             if row["kind"] == "pdf":
                 kind = pdf_kind(key)
             if row["kind"] == "event" and items[0]["concept"].startswith("pdf-"):
