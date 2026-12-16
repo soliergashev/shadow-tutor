@@ -1,0 +1,9 @@
+yes pls deploy
+
+---
+
+also when i click 'Ask the AI Tutor' button on 'The Water Cycle' lesson, it is opening 'Cloud Computing'. Is it a bug?
+
+---
+
+i prefer real fix
