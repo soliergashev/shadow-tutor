@@ -1,0 +1,37 @@
+did you push and redeploy the app?
+
+---
+
+deploy
+
+---
+
+is this our app an agent ai? can we consider?
+
+---
+
+currently we create subject with files only, user cannot create lessons on some topic if they dont have files. Can we allow users create lessons on subject they want to learn. Like lean Spanish, and we generate the lessons and quizzes using AI? and user can refine the lessons based on their preference a bit?
+
+---
+
+they extended deadline, so we can add
+
+---
+
+can i test locally or should we deploy on prod to test it?
+
+---
+
+looks good to me. But after i craete a new lesson for 'Spanish for travel'. There is no Ai chat side panel, instead 'Rewrite with my feedback' button. Is it logically correct
+
+---
+
+also 1 thing i noticed is, when i sign in to prod app, dashboard page loads a bit slower, what is the reason? http://178.105.45.158:8090/#dashboard
+
+---
+
+also why brain page shows only graph of Cloud computing subject? is it static? i create a new subject with 3 lessons, but brain does not show that subject
+
+---
+
+lets add delete subject feature so user can delete any subject they want
